@@ -1,0 +1,14 @@
+@import "tailwindcss";
+@plugin "tailwindcss-primeui";
+@import "./tokens.css";
+@import "./base.css";
+
+@theme {
+  --font-sans: 'IBM Plex Sans Thai', system-ui, sans-serif;
+  --color-brand-600: #A50E1B;
+  --color-brand-700: #7F131B;
+  --color-brand-50: #FBECEC;
+  --color-ink: #141414;
+  --color-line: #E4E4E2;
+  --color-surface-2: #F6F6F5;
+}

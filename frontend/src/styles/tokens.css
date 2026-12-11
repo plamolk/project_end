@@ -1,0 +1,47 @@
+/* ระบบดีไซน์ ธีม A: ขาวเป็นหลัก แดงเฉพาะจุดสำคัญ (สเปก 5.1–5.3) */
+:root {
+  --brand-600: #A50E1B;
+  --brand-700: #7F131B;
+  --brand-100: #F3D3D6;
+  --brand-50: #FBECEC;
+
+  --ink: #141414;
+  --text-2: #5C5C5C;
+  --text-3: #737373;
+  --line: #E4E4E2;
+  --line-strong: #D6D6D3;
+  --surface: #FFFFFF;
+  --surface-2: #F6F6F5;
+
+  --success-700: #2B6A2F;
+  --success-50: #EAF3EA;
+  --warning-700: #8A5A00;
+  --warning-50: #FFF4DC;
+  --info-700: #1F4E8C;
+  --info-50: #E8F0FA;
+  --danger: var(--brand-600);
+
+  --fs-12: 0.75rem;
+  --fs-14: 0.875rem;
+  --fs-16: 1rem;
+  --fs-18: 1.125rem;
+  --fs-20: 1.25rem;
+  --fs-24: 1.5rem;
+  --fs-30: 1.875rem;
+
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+  --sp-12: 48px;
+
+  --radius-control: 6px;
+  --radius-card: 8px;
+  --radius-dialog: 12px;
+
+  --tap: 44px;
+  --sidebar-w: 240px;
+  --content-max: 1200px;
+}
