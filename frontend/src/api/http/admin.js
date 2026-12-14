@@ -14,5 +14,10 @@ export const getOrg = () => httpClient.get('/admin/org')
 export const saveDepartment = (dept) => (dept.id ? httpClient.put(`/admin/departments/${dept.id}`, dept) : httpClient.post('/admin/departments', dept))
 export const saveLeadership = (position, userId) => httpClient.put(`/admin/leadership/${position}`, { userId })
 export const runBackup = () => httpClient.post('/admin/backups')
-export const restoreBackup = () => httpClient.post('/admin/backups/restore')
+export const restoreBackup = ({ source = 'latest', file = null } = {}) => {
+  if (source !== 'file') return httpClient.post('/admin/backups/restore', { source })
+  const f = new FormData()
+  f.append('file', file)
+  return httpClient.post('/admin/backups/restore', f)
+}
 export const listAudit = (params) => httpClient.get('/admin/audit', { params })

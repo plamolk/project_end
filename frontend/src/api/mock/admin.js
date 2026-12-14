@@ -302,9 +302,14 @@ export const runBackup = withLatency(() => {
 })
 
 /** โหมดข้อมูลสมมติไม่กู้คืนจริง บันทึกเหตุการณ์อย่างเดียว */
-export const restoreBackup = withLatency(() => {
+export const restoreBackup = withLatency(({ source = 'latest', fileName = '' } = {}) => {
   const db = getMockDb()
-  audit(db, 'backup.restore', 'สั่งกู้คืนข้อมูลจากสำรองล่าสุด (ตัวอย่าง)')
+  if (source === 'file') {
+    if (!/\.(zip|sql|sql\.gz)$/i.test(fileName)) throw new ApiError('VALIDATION', 'ไฟล์สำรองต้องเป็น .zip, .sql หรือ .sql.gz')
+    audit(db, 'backup.restore', `สั่งกู้คืนข้อมูลจากไฟล์ ${fileName} (ตัวอย่าง)`)
+  } else {
+    audit(db, 'backup.restore', 'สั่งกู้คืนข้อมูลจากสำรองล่าสุด (ตัวอย่าง)')
+  }
   return { restored: false }
 })
 

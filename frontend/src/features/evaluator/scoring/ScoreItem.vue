@@ -20,6 +20,8 @@ const props = defineProps({
   max: { type: Number, default: 4 },
   descriptions: { type: Array, default: () => [] },
   readonly: { type: Boolean, default: false },
+  /** โหมดตรวจสอบ (งานบุคลากร/แอดมิน): ไม่มีช่องให้ระดับ แสดงเนื้อหาใน slot แทน */
+  review: { type: Boolean, default: false },
 })
 const emit = defineEmits(['update:value'])
 const set = (patch) => emit('update:value', { level: null, comment: '', ...props.value, ...patch })
@@ -76,14 +78,15 @@ const CHALLENGE_FIELDS = {
         <EvidenceUploader :model-value="c3Self?.evidence || []" readonly label="รูปหลักฐาน" />
       </div>
 
-      <p class="self mt-4">
+      <p v-if="!review" class="self mt-4">
         <span class="text-2">ครูให้ตนเอง</span>
         <strong class="num">{{ selfLevel ? `ระดับ ${selfLevel}` : 'ยังไม่ระบุ' }}</strong>
         <span v-if="selfNote" class="text-2">· {{ selfNote }}</span>
       </p>
     </div>
 
-    <div class="card p-5 sm:p-6 flex flex-col gap-4">
+    <slot v-if="review" />
+    <div v-else class="card p-5 sm:p-6 flex flex-col gap-4">
       <LevelPicker data-test="eval-level" :name="`eval-${itemKey}`" :model-value="value?.level ?? null" :max="max" :descriptions="descriptions" :compare-level="selfLevel" :readonly="readonly" label="ระดับที่คุณให้" @update:model-value="set({ level: $event })" />
       <div class="flex flex-col gap-1">
         <VoiceTextarea :id="`comment-${itemKey}`" label="ความเห็นรายข้อ (ไม่บังคับ)" :rows="2" :model-value="value?.comment || ''" :readonly="readonly" @update:model-value="set({ comment: $event })" />

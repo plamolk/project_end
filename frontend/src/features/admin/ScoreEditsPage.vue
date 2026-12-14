@@ -87,6 +87,7 @@ const logRows = computed(() => logs.value)
           </div>
           <StatusBadge v-if="board.grade" kind="grade" :value="board.grade.key" />
           <p v-else class="text-sm text-2">ยังไม่มีผู้ประเมินที่ยืนยันผล</p>
+          <RouterLink :to="`/hr/cases/${board.evaluationId}`" class="sbtn no-underline" style="color: var(--ink)">ดู PA1 หลักฐาน และคะแนนรายข้อ</RouterLink>
         </div>
 
         <div data-test="score-board" class="card overflow-x-auto">

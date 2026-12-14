@@ -473,7 +473,7 @@ DB ชุดแข่งเป็น **ตัวสร้างแบบฟอ�
 - `/login`, `/login/2fa`, `/choose-role`
 - ครู: `/me/rounds`, `/me/pa/:fiscalYear`, `/me/salary/:roundId`, `/me/summary`, `/me/profile`
 - ผู้ประเมิน: `/evaluate`, `/evaluate/:caseId`
-- งานบุคลากร: `/hr/indicators`, `/hr/rounds`, `/hr/summary`
+- งานบุคลากร: `/hr/indicators`, `/hr/rounds`, `/hr/summary`, `/hr/cases/:evaluationId` (เพิ่ม 14 ธ.ค.: ตรวจ PA1 หลักฐาน และคะแนนรายคน ตามขอบเขต 8.7.5 แอดมินดูได้อย่างเดียว)
 - แอดมิน: `/admin/users`, `/admin/score-edits`, `/admin/org`
 - สาธารณะ: `/share/:token`
 - หน้าแบบรายการซ้าย ฟอร์มขวามี route ย่อย `/:itemKey` (เช่น `/me/pa/2570/:itemKey`) เพื่อให้ refresh แล้วกลับข้อเดิม และบนมือถือกดย้อนกลับได้

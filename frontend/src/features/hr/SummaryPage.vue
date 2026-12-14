@@ -94,7 +94,7 @@ function backendOnly(what) {
       <div data-test="hr-summary">
         <ResponsiveTable :columns="columns" :rows="rows" expandable caption="คะแนนรวมรายคน" empty-text="ไม่มีครูในรอบหรือแผนกนี้">
           <template #cell-teacher="{ row }">
-            <span class="block font-medium">{{ row.teacher.name }}</span>
+            <RouterLink data-test="case-link" :to="`/hr/cases/${row.evaluationId}`" class="case-link">{{ row.teacher.name }}</RouterLink>
             <span class="block text-xs text-2">{{ row.departmentName && `แผนก${row.departmentName}` }}</span>
           </template>
           <template #cell-c1="{ row }">{{ formatScore(row.scores?.c1) }}</template>
@@ -150,4 +150,6 @@ function backendOnly(what) {
 .text-input { min-height: 44px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--radius-control); font: inherit; background: #fff; min-width: 180px; }
 .hbtn { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: var(--radius-control); background: #fff; font-size: var(--fs-14); }
 .hbtn:hover { border-color: var(--ink); }
+.case-link { display: inline-block; font-weight: 500; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-strong); padding: 10px 0; margin: -10px 0; }
+.case-link:hover { text-decoration-color: var(--brand-600); }
 </style>

@@ -198,7 +198,7 @@ const columns = computed(() => [
         <div data-test="tracking">
           <ResponsiveTable :columns="columns" :rows="rows" caption="ตารางติดตามสถานะรายคน" empty-text="ไม่มีครูตามตัวกรองนี้">
             <template #cell-teacher="{ row }">
-              <span class="block font-medium">{{ row.teacher.name }}</span>
+              <RouterLink data-test="case-link" :to="`/hr/cases/${row.evaluationId}`" class="case-link">{{ row.teacher.name }}</RouterLink>
               <span class="block text-xs text-2">{{ [row.departmentName && `แผนก${row.departmentName}`, row.standingLabel].filter(Boolean).join(' · ') }}</span>
             </template>
             <template #cell-pa="{ row }">
@@ -241,4 +241,6 @@ const columns = computed(() => [
 .text-input { min-height: 44px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--radius-control); font: inherit; background: #fff; min-width: 180px; }
 .sbtn { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: var(--radius-control); background: #fff; font-size: var(--fs-14); white-space: nowrap; }
 .sbtn:hover { border-color: var(--ink); }
+.case-link { display: inline-block; font-weight: 500; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-strong); padding: 10px 0; margin: -10px 0; }
+.case-link:hover { text-decoration-color: var(--brand-600); }
 </style>
