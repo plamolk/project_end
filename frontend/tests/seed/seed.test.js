@@ -4,6 +4,7 @@ import { paProgress, isPaComplete } from '@/domain/pa-progress'
 import { componentScores, averageScores } from '@/domain/scoring'
 import { gradeOf, GRADES } from '@/domain/grade'
 import { PENDING_TEXT } from '@/mocks/seed/indicator-texts'
+import { EXPECTED_LEVEL } from '@/constants/expected-level'
 
 const s = buildSeed()
 const userOf = (key) => s.users.find((u) => u.id === DEMO_ACCOUNTS[key])
@@ -25,9 +26,24 @@ function finalOf(userId, roundId) {
   return averageScores(list)
 }
 
-test('22 items per seeded standing', () => {
-  for (const st of ['none', 'professional']) expect(s.indicators.filter((i) => i.standing === st)).toHaveLength(22)
-  expect(s.indicators.filter((i) => i.standing === 'senior_professional')).toHaveLength(0)
+const STANDINGS = ['none', 'professional', 'senior_professional', 'expert', 'senior_expert']
+
+test('22 items for each of the 5 standings', () => {
+  for (const st of STANDINGS) expect(s.indicators.filter((i) => i.standing === st)).toHaveLength(22)
+})
+
+test('standard descriptions are the official texts (no placeholder)', () => {
+  const std = s.indicators.filter((i) => i.part === 'standard')
+  expect(std).toHaveLength(75)
+  std.forEach((i) => expect(i.description).not.toBe(PENDING_TEXT))
+  expect(s.indicators.find((i) => i.id === 'professional:standard:1.1').description).toBe('มีการจัดทำรายวิชาและหน่วยการเรียนรู้ให้สอดคล้องกับมาตรฐานการเรียนรู้ และตัวชี้วัดหรือผลการเรียนรู้ ตามหลักสูตร เพื่อให้ผู้เรียนได้พัฒนาสมรรถนะและการเรียนรู้เต็มตามศักยภาพ โดยมีการพัฒนารายวิชาและหน่วยการเรียนรู้ ให้สอดคล้องกับบริบทของสถานศึกษา ผู้เรียน และท้องถิ่น และสามารถแก้ไขปัญหาในการจัดการเรียนรู้ได้')
+  expect(s.indicators.find((i) => i.id === 'senior_expert:standard:3.3').description.endsWith('เป็นผู้นำและสร้างการเปลี่ยนแปลงในวงวิชาชีพ')).toBe(true)
+})
+
+test('expected-level paragraphs for 5 standings', () => {
+  expect(Object.keys(EXPECTED_LEVEL).sort()).toEqual([...STANDINGS].sort())
+  expect(EXPECTED_LEVEL.senior_expert).toContain('การสร้างการเปลี่ยนแปลง')
+  expect(EXPECTED_LEVEL.professional).toContain('การแก้ไขปัญหา การจัดการเรียนรู้และพัฒนาคุณภาพการเรียนรู้ของผู้เรียน')
 })
 
 test('indicator titles match README', () => {
@@ -40,11 +56,12 @@ test('every standard description is non-empty', () => {
   s.indicators.filter((i) => i.part === 'standard').forEach((i) => expect(i.description.trim()).not.toBe(''))
 })
 
-test('c3 placeholders', () => {
+test('c3 has the 10 official items', () => {
   expect(s.c3Items).toHaveLength(10)
-  expect(s.c3Items.filter((i) => i.isPlaceholder)).toHaveLength(9)
+  expect(s.c3Items.filter((i) => i.isPlaceholder)).toHaveLength(0)
   expect(s.c3Items[0].text).toBe('ยึดมั่นในสถาบันหลักของประเทศ อันได้แก่ ชาติ ศาสนา พระมหากษัตริย์ และการปกครองระบอบประชาธิปไตยอันมีพระมหากษัตริย์ทรงเป็นประมุข')
-  expect(s.c3Items[1].text).toBe(PENDING_TEXT)
+  expect(s.c3Items[5].text).toBe('ปฏิบัติหน้าที่อย่างเป็นธรรมและไม่เลือกปฏิบัติ')
+  expect(s.c3Items[9].text).toBe('มีวินัยและการรักษาวินัย')
 })
 
 test('teacher-a progress 12/22 with workload 1.4 empty', () => {
@@ -125,11 +142,19 @@ test('no one evaluates themselves', () => {
 test('no real-looking emails', () => s.users.forEach((u) => expect(u.email).toMatch(/@example\.ac\.th$|^$/)))
 
 test('demo accounts cover the 9 cases', () => {
-  expect(Object.keys(DEMO_ACCOUNTS)).toEqual(['teacher-a', 'teacher-b', 'teacher-c', 'teacher-e', 'director', 'external', 'hr', 'admin', 'not-found'])
-  expect(DEMO_ACCOUNTS['not-found']).toBeNull()
+  expect(Object.keys(DEMO_ACCOUNTS)).toEqual(['teacher-a', 'teacher-b', 'teacher-c', 'teacher-e', 'first-login', 'director', 'external', 'hr', 'admin'])
+  expect(DEMO_ACCOUNTS['first-login']).toBe('u-t12')
   expect(s.demoAccounts).toHaveLength(9)
 })
 
 test('share tokens exist', () => {
   expect(s.shares.map((x) => x.token).sort()).toEqual(['demo-evaluators', 'demo-expired', 'demo-public'])
+})
+
+test('every user has one credentials row; only u-t12 must change password', () => {
+  expect(s.credentials.map((c) => c.id).sort()).toEqual(s.users.map((u) => u.id).sort())
+  expect(s.credentials.filter((c) => c.mustChangePassword).map((c) => c.id)).toEqual(['u-t12'])
+  expect(s.credentials.find((c) => c.id === 'u-t12').twoFactorEnabled).toBe(false)
+  expect(new Set(s.credentials.map((c) => c.username)).size).toBe(s.credentials.length)
+  s.users.forEach((u) => { expect(u).not.toHaveProperty('hash'); expect(u).not.toHaveProperty('passwordHash') })
 })

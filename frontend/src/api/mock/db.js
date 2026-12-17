@@ -13,7 +13,7 @@ export function safeStorage() {
   }
 }
 
-export function createMockDb({ seed, storage = safeStorage(), key = 'bncc-pa-mock-v1' }) {
+export function createMockDb({ seed, storage = safeStorage(), key = 'bncc-pa-mock-v2' }) {
   let persistent = Boolean(storage)
   let data = null
   const listeners = new Set()

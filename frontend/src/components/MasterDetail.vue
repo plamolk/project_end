@@ -31,6 +31,8 @@ const props = defineProps({
   prevLabel: { type: String, default: 'ก่อนหน้า' },
   listTitle: { type: String, default: '' },
   hideFooter: { type: Boolean, default: false },
+  /** ป้ายปุ่มที่ข้อสุดท้าย · ส่ง '' เพื่อซ่อนปุ่ม (หน้าดูอย่างเดียว) */
+  lastLabel: { type: String, default: 'บันทึก' },
 })
 const emit = defineEmits(['navigate', 'prev', 'next'])
 const { isMobile } = useBreakpoint()
@@ -96,8 +98,8 @@ const countable = (g) => g.items.filter((i) => i.countable !== false).length
         <button type="button" data-test="md-prev" class="foot-btn" :disabled="!hasPrev" @click="emit('prev')">
           <IconChevronLeft :size="18" aria-hidden="true" />{{ prevLabel }}
         </button>
-        <button type="button" data-test="md-next" class="foot-btn primary" @click="emit('next')">
-          {{ hasNext ? nextLabel : 'บันทึก' }}<IconChevronRight v-if="hasNext" :size="18" aria-hidden="true" />
+        <button v-if="hasNext || lastLabel" type="button" data-test="md-next" class="foot-btn primary" @click="emit('next')">
+          {{ hasNext ? nextLabel : lastLabel }}<IconChevronRight v-if="hasNext" :size="18" aria-hidden="true" />
         </button>
       </div>
     </section>

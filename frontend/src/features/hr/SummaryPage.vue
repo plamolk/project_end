@@ -1,9 +1,8 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useToast } from 'primevue/usetoast'
 import Dialog from 'primevue/dialog'
-import { IconFileSpreadsheet, IconPrinter, IconSpeakerphone, IconInfoCircle } from '@tabler/icons-vue'
+import { IconSpeakerphone, IconInfoCircle } from '@tabler/icons-vue'
 import api from '@/api'
 import { useAuthStore } from '@/stores/auth'
 import { CAPACITY_LABELS } from '@/constants/labels'
@@ -19,7 +18,6 @@ import ErrorState from '@/components/ErrorState.vue'
 const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
-const toast = useToast()
 const readonly = computed(() => auth.isReadOnly(route))
 
 const state = ref('loading')
@@ -52,18 +50,12 @@ const columns = [
 ]
 const rows = computed(() => (data.value?.rows || []).map((r) => ({ ...r, id: r.evaluationId })))
 const announced = computed(() => ['excellent', 'very_good'].map((key) => ({ key, label: data.value.distribution.find((d) => d.key === key).label, people: rows.value.filter((r) => r.grade?.key === key) })))
-
-function backendOnly(what) {
-  toast.add({ severity: 'info', summary: what, detail: 'ตัวอย่าง: ไฟล์จริงสร้างโดยระบบหลังเชื่อม backend', life: 4000 })
-}
 </script>
 
 <template>
   <div>
     <PageHeader title="สรุปคะแนนรวม" :subtitle="data ? `ปีงบประมาณ ${data.roundLabel}` : ''">
       <template v-if="data" #actions>
-        <button type="button" class="hbtn" @click="backendOnly('ส่งออก Excel')"><IconFileSpreadsheet :size="18" aria-hidden="true" />ส่งออก Excel</button>
-        <button type="button" class="hbtn" @click="backendOnly('พิมพ์สรุป PDF')"><IconPrinter :size="18" aria-hidden="true" />พิมพ์สรุป PDF</button>
         <button type="button" data-test="announce" class="hbtn" @click="announceOpen = true"><IconSpeakerphone :size="18" aria-hidden="true" />ประกาศรายชื่อดีเด่น/ดีมาก</button>
       </template>
     </PageHeader>
@@ -94,7 +86,7 @@ function backendOnly(what) {
       <div data-test="hr-summary">
         <ResponsiveTable :columns="columns" :rows="rows" expandable caption="คะแนนรวมรายคน" empty-text="ไม่มีครูในรอบหรือแผนกนี้">
           <template #cell-teacher="{ row }">
-            <span class="block font-medium">{{ row.teacher.name }}</span>
+            <RouterLink data-test="case-link" :to="`/hr/cases/${row.evaluationId}`" class="case-link">{{ row.teacher.name }}</RouterLink>
             <span class="block text-xs text-2">{{ row.departmentName && `แผนก${row.departmentName}` }}</span>
           </template>
           <template #cell-c1="{ row }">{{ formatScore(row.scores?.c1) }}</template>
@@ -150,4 +142,6 @@ function backendOnly(what) {
 .text-input { min-height: 44px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--radius-control); font: inherit; background: #fff; min-width: 180px; }
 .hbtn { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: var(--radius-control); background: #fff; font-size: var(--fs-14); }
 .hbtn:hover { border-color: var(--ink); }
+.case-link { display: inline-block; font-weight: 500; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-strong); padding: 10px 0; margin: -10px 0; }
+.case-link:hover { text-decoration-color: var(--brand-600); }
 </style>

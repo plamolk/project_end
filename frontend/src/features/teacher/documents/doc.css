@@ -1,0 +1,53 @@
+/* เอกสาร A4 สำหรับพิมพ์ · Sarabun 14pt ใกล้เคียง TH Sarabun New 16pt */
+.doc { font-family: 'Sarabun', 'IBM Plex Sans Thai', sans-serif; color: #000; }
+.doc-sheet {
+  position: relative; box-sizing: border-box; width: 210mm; min-height: 297mm; padding: 18mm 18mm 22mm 22mm;
+  background: #fff; font-size: 14pt; line-height: 1.5; display: flex; flex-direction: column;
+}
+.doc-sheet + .doc-sheet { margin-top: 12px; }
+.doc-sheet h1 { font-size: 20pt; font-weight: 700; text-align: center; margin: 0 0 4pt; line-height: 1.3; }
+.doc-sheet h2 { font-size: 16pt; font-weight: 700; margin: 12pt 0 6pt; line-height: 1.3; }
+.doc-sheet h3 { font-size: 14pt; font-weight: 700; margin: 10pt 0 4pt; }
+.doc-sheet p { margin: 0 0 4pt; }
+.doc-head { display: flex; justify-content: space-between; gap: 12pt; font-size: 11pt; color: #444; border-bottom: 1px solid #000; padding-bottom: 3pt; margin-bottom: 10pt; }
+.doc-body { flex: 1; }
+.doc-foot { align-self: stretch; position: absolute; left: 22mm; right: 18mm; bottom: 9mm; display: flex; justify-content: space-between; font-size: 10pt; color: #b91c1c; border-top: 1px solid #ddd; padding-top: 2pt; }
+.doc-table { width: 100%; border-collapse: collapse; margin: 4pt 0 8pt; font-size: 12.5pt; line-height: 1.35; }
+.doc-table th, .doc-table td { border: 1px solid #000; padding: 2pt 5pt; vertical-align: top; text-align: left; }
+.doc-table th { background: #f3f3f3; font-weight: 700; }
+.doc-table .num { text-align: center; white-space: nowrap; width: 1%; }
+.doc-table tr { break-inside: avoid; }
+.doc-empty { color: #666; font-style: italic; }
+.doc-score { text-align: right; font-weight: 700; margin: 0 0 8pt; }
+.doc-block { break-inside: avoid; margin-bottom: 8pt; }
+.doc-para { text-indent: 1.5cm; line-height: 1.6; margin: 0 0 8pt; }
+.doc-info { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 2pt 12pt; margin: 6pt 0 10pt; }
+.doc-info dt { font-weight: 700; }
+.doc-info dd { margin: 0; }
+.doc-cover { justify-content: center; align-items: center; text-align: center; gap: 10pt; }
+.doc-cover img { width: 32mm; height: 32mm; }
+.doc-cover .big { font-size: 24pt; font-weight: 700; line-height: 1.3; }
+.doc-cover .who { margin-top: 18pt; font-size: 16pt; line-height: 1.7; }
+.doc-signs { display: grid; grid-template-columns: 1fr 1fr; gap: 18pt; margin-top: 18pt; break-inside: avoid; }
+.doc-sign { text-align: center; }
+.doc-sign .line { margin: 26pt 0 2pt; }
+.doc-note { font-size: 11pt; color: #555; margin-top: 12pt; }
+.doc-evidence { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8pt; margin: 4pt 0 8pt; }
+.doc-evidence li { break-inside: avoid; border: 1px solid #999; padding: 4pt; font-size: 11pt; overflow-wrap: anywhere; list-style: none; }
+.doc-evidence.compact { grid-template-columns: repeat(3, 1fr); gap: 4pt; }
+.doc-evidence.compact li { padding: 2pt 4pt; font-size: 10.5pt; }
+.doc-evidence img { display: block; width: 100%; height: 45mm; object-fit: contain; background: #fafafa; margin-bottom: 2pt; }
+.doc-list { margin: 0; padding-left: 16pt; }
+.doc-list li { overflow-wrap: anywhere; }
+
+@media print {
+  .doc-sheet { break-before: page; min-height: auto; margin: 0 !important; }
+  .doc-sheet:first-child { break-before: auto; }
+}
+
+/* ตอนพิมพ์: ขอบกระดาษมาจาก @page (ใน base.css) · ป้ายตัวอย่างอยู่ท้ายทุกแผ่นงาน ใช้ได้ทุกเบราว์เซอร์ */
+@media print {
+  .print-root .doc-sheet { width: auto; min-height: 0; padding: 0; }
+  .print-root .doc-cover { min-height: 255mm; }
+  .print-root .doc-foot { position: static; margin-top: 8pt; }
+}

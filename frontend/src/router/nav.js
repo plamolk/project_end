@@ -1,6 +1,6 @@
 import {
   IconHome, IconFileText, IconClipboardCheck, IconReportAnalytics, IconUser, IconUsers, IconCircleCheck,
-  IconCalendarStats, IconChartBar, IconListDetails, IconUserCog, IconPencilCog, IconBuilding, IconEye,
+  IconCalendarStats, IconChartBar, IconListDetails, IconUserCog, IconPencilCog, IconBuilding, IconEye, IconKey,
 } from '@tabler/icons-vue'
 
 const NAV = {
@@ -19,6 +19,7 @@ const NAV = {
     { label: 'รอบประเมินและติดตาม', to: '/hr/rounds', icon: IconCalendarStats },
     { label: 'สรุปคะแนนรวม', to: '/hr/summary', icon: IconChartBar },
     { label: 'คลังตัวชี้วัด', to: '/hr/indicators', icon: IconListDetails },
+    { label: 'บัญชีผู้ใช้และรหัสผ่าน', to: '/hr/accounts', icon: IconKey },
   ],
   admin: [
     { label: 'ผู้ใช้และบทบาท', to: '/admin/users', icon: IconUserCog },

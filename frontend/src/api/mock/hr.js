@@ -10,8 +10,8 @@ import { ratedCount, withAllC3, scoresOf } from '@/domain/score-sheet'
 import { finalScoresOf } from './scores'
 import { GRADES, gradeOf } from '@/domain/grade'
 import { STANDING_SHORT } from '@/constants/labels'
-import { daysLeft } from '@/utils/format'
-import { LEVEL_DESCRIPTIONS_C2 } from '@/mocks/seed/indicator-texts'
+import { daysLeft, formatThaiDate } from '@/utils/format'
+import { LEVEL_DESCRIPTIONS_4, LEVEL_DESCRIPTIONS_C2 } from '@/mocks/seed/indicator-texts'
 
 const roundLabel = (r) => `${r.fiscalYear} รอบ ${r.number}`
 const SUBMITTED = ['submitted', 'locked', 'completed']
@@ -131,7 +131,9 @@ export const extendRound = withLatency((id, { teacherDeadline, evaluatorDeadline
   const round = db.get('rounds', id)
   if (!round) throw new ApiError('NOT_FOUND', 'ไม่พบรอบประเมินนี้')
   if (evaluatorDeadline < teacherDeadline) throw new ApiError('VALIDATION', 'วันปิดของผู้ประเมินต้องไม่ก่อนวันปิดของครู')
-  return db.update('rounds', id, { teacherDeadline, evaluatorDeadline })
+  const saved = db.update('rounds', id, { teacherDeadline, evaluatorDeadline })
+  audit(db, 'round.extend', `ขยายเวลารอบ ปีงบ ${round.fiscalYear} รอบ ${round.number}: ครูปิด ${formatThaiDate(teacherDeadline)} · ผู้ประเมินปิด ${formatThaiDate(evaluatorDeadline)}`, 'u-hr')
+  return saved
 })
 
 /** คนที่เพิ่มเป็นผู้ประเมินได้: มีบทบาทผู้ประเมินหรือเป็นบุคคลภายนอก ไม่ใช่ตัวครู และยังไม่อยู่ในเคสนี้ */
@@ -155,6 +157,7 @@ export const addEvaluator = withLatency((evaluationId, userId) => {
   if (!user.roles.includes('evaluator') && user.type !== 'external') throw new ApiError('VALIDATION', 'บุคคลนี้ยังไม่มีบทบาทผู้ประเมิน ให้แอดมินเพิ่มบทบาทก่อน')
   if (db.find('assignments', (a) => a.evaluationId === evaluationId && a.evaluatorId === userId).length) throw new ApiError('VALIDATION', 'มีผู้ประเมินคนนี้อยู่แล้ว')
   if (ev.status === 'completed') throw new ApiError('CONFLICT', 'แบบนี้ประเมินครบแล้ว เพิ่มผู้ประเมินไม่ได้')
+  audit(db, 'assignment.add', `เพิ่ม${user.name}เป็นผู้ประเมินของ${db.get('users', ev.userId)?.name || ''}`, 'u-hr')
   return db.insert('assignments', {
     id: `as-${evaluationId}-${userId}`, evaluationId, evaluatorId: userId, capacity: user.type === 'external' ? 'external' : 'added',
     status: 'pending', scores: { c1: {}, c2: { level: null, comment: '' }, c3: {} }, summaryComment: '', signatureUrl: '', confirmedAt: null,
@@ -181,8 +184,11 @@ export const removeEvaluator = withLatency((assignmentId) => {
 
 /** แจ้งเตือนครูในระบบ · คืนจำนวนที่แจ้ง */
 export const remind = withLatency((teacherIds) => {
-  for (const id of teacherIds || []) pushNotification(id, 'งานบุคลากรแจ้งเตือน: กรอก PA1 และแบบประเมินเลื่อนขั้นให้ทันวันปิดรับ', '/me/rounds')
-  return (teacherIds || []).length
+  const db = getMockDb()
+  const ids = teacherIds || []
+  for (const id of ids) pushNotification(id, 'งานบุคลากรแจ้งเตือน: กรอก PA1 และแบบประเมินเลื่อนขั้นให้ทันวันปิดรับ', '/me/rounds')
+  if (ids.length) audit(db, 'remind', `แจ้งเตือนครู ${ids.length} คน: ${ids.map((id) => db.get('users', id)?.name || id).join(', ')}`, 'u-hr')
+  return ids.length
 })
 
 /** สรุปคะแนนรวมของรอบ · คะแนนสุดท้าย = ค่าเฉลี่ยของผู้ประเมินที่ยืนยันแล้วทุกคน (ค่าตั้งต้น Q4) */
@@ -252,11 +258,15 @@ export const saveIndicator = withLatency((indicator) => {
   if (indicator.id && db.get('indicators', indicator.id)) {
     const current = db.get('indicators', indicator.id)
     if (current.usedCount > 0 && clean.code !== undefined && clean.code !== current.code) throw new ApiError('CONFLICT', 'ตัวชี้วัดนี้ถูกใช้แล้ว เปลี่ยนเลขข้อไม่ได้')
-    return db.update('indicators', indicator.id, clean)
+    const saved = db.update('indicators', indicator.id, clean)
+    audit(db, 'indicator.update', `แก้ตัวชี้วัด ${STANDING_SHORT[saved.standing] || saved.standing} ข้อ ${saved.code} ${saved.title}`, 'u-hr')
+    return saved
   }
   const id = `${indicator.standing}:${indicator.part}:${clean.code}`
   if (db.get('indicators', id)) throw new ApiError('CONFLICT', `มีข้อ ${clean.code} ในส่วนนี้อยู่แล้ว`)
-  return db.insert('indicators', { id, standing: indicator.standing, part: indicator.part, area: indicator.part === 'standard' ? Number(clean.area) || 1 : null, description: '', evidenceRequired: false, usedCount: 0, ...clean })
+  const saved = db.insert('indicators', { id, standing: indicator.standing, part: indicator.part, area: indicator.part === 'standard' ? Number(clean.area) || 1 : null, description: '', evidenceRequired: false, usedCount: 0, ...clean })
+  audit(db, 'indicator.create', `เพิ่มตัวชี้วัด ${STANDING_SHORT[saved.standing] || saved.standing} ข้อ ${saved.code} ${saved.title}`, 'u-hr')
+  return saved
 })
 
 export const deleteIndicator = withLatency((id) => {
@@ -265,6 +275,7 @@ export const deleteIndicator = withLatency((id) => {
   if (!ind) throw new ApiError('NOT_FOUND', 'ไม่พบตัวชี้วัดนี้')
   if (ind.usedCount > 0) throw new ApiError('CONFLICT', 'ตัวชี้วัดนี้ถูกใช้แล้ว ลบไม่ได้ แก้ชื่อได้')
   db.remove('indicators', id)
+  audit(db, 'indicator.delete', `ลบตัวชี้วัด ${STANDING_SHORT[ind.standing] || ind.standing} ข้อ ${ind.code} ${ind.title}`, 'u-hr')
   return true
 })
 
@@ -275,6 +286,7 @@ export const copyIndicatorSet = withLatency((fromStanding, toStanding) => {
   const source = db.find('indicators', (i) => i.standing === fromStanding)
   if (!source.length) throw new ApiError('VALIDATION', 'วิทยฐานะต้นทางยังไม่มีชุดตัวชี้วัด')
   for (const ind of source) db.insert('indicators', { ...ind, id: `${toStanding}:${ind.part}:${ind.code}`, standing: toStanding, usedCount: 0 })
+  audit(db, 'indicator.copy', `คัดลอกชุดตัวชี้วัด ${source.length} รายการ จาก${STANDING_SHORT[fromStanding] || fromStanding} ไป${STANDING_SHORT[toStanding] || toStanding}`, 'u-hr')
   return sortIndicators(db.find('indicators', (i) => i.standing === toStanding))
 })
 
@@ -288,5 +300,43 @@ export const saveC3Item = withLatency((item) => {
   if (!current) throw new ApiError('NOT_FOUND', 'ไม่พบรายการนี้')
   const text = String(item.text || '').trim()
   if (!text) throw new ApiError('VALIDATION', 'กรอกข้อความของรายการ')
-  return db.update('c3Items', item.id, { text, isPlaceholder: false })
+  const saved = db.update('c3Items', item.id, { text, isPlaceholder: false })
+  audit(db, 'c3.update', `แก้รายการองค์ 3 ข้อ ${saved.order}`, 'u-hr')
+  return saved
+})
+
+// ---------- ข้อมูลการประเมินรายคน (งานบุคลากรและแอดมินดูได้อย่างเดียว: ขอบเขต 8.7.5) ----------
+const CASE_CAPACITY_ORDER = ['director', 'deputy_academic', 'deputy_planning', 'deputy_resources', 'deputy_student_affairs', 'department_head', 'external', 'added']
+
+/** PA1 หลักฐานทั้งหมด ประเมินตนเอง และคะแนนของผู้ประเมินทุกคนของครู 1 คนใน 1 รอบ */
+export const getCase = withLatency((evaluationId) => {
+  const db = getMockDb()
+  const ev = db.get('salaryEvaluations', evaluationId)
+  if (!ev) throw new ApiError('NOT_FOUND', 'ไม่พบแบบประเมินนี้')
+  const teacher = db.get('users', ev.userId)
+  const round = db.get('rounds', ev.roundId)
+  const pa = db.get('paAgreements', ev.paId)
+  const dept = teacher.departmentId ? db.get('departments', teacher.departmentId) : null
+  const c3Items = db.all('c3Items').sort((a, b) => a.order - b.order)
+  const evaluators = db.find('assignments', (a) => a.evaluationId === ev.id)
+    .sort((a, b) => CASE_CAPACITY_ORDER.indexOf(a.capacity) - CASE_CAPACITY_ORDER.indexOf(b.capacity))
+    .map((a, i) => {
+      const levels = withAllC3(a.scores, c3Items)
+      return { assignmentId: a.id, index: i + 1, name: db.get('users', a.evaluatorId)?.name || '', capacity: a.capacity, status: a.status, confirmedAt: a.confirmedAt, summaryComment: a.summaryComment || '', levels, totals: scoresOf(pa, levels) }
+    })
+  const confirmed = evaluators.filter((e) => e.status === 'confirmed')
+  const average = confirmed.length ? finalScoresOf(db, ev) : null
+  return {
+    teacher: { id: teacher.id, name: teacher.name, standingLabel: STANDING_SHORT[teacher.standing] || '', departmentName: dept?.name || '' },
+    round: { ...round, label: roundLabel(round) },
+    pa,
+    evaluation: { id: ev.id, status: ev.status, submittedAt: ev.submittedAt, self: withAllC3(ev.self, c3Items) },
+    selfTotals: pa.status === 'submitted' ? scoresOf(pa, withAllC3(ev.self, c3Items)) : null,
+    c3Items,
+    levelDescriptions: { 4: [...LEVEL_DESCRIPTIONS_4], 5: [...LEVEL_DESCRIPTIONS_C2] },
+    evaluators,
+    average,
+    averageComplete: ev.status === 'completed',
+    grade: average ? gradeOf(average.total) : null,
+  }
 })

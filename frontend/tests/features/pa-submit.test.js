@@ -51,11 +51,12 @@ test('submitPa rejects an incomplete PA with the missing keys and ignores repeat
   expect(db.get('paAgreements', 'pa-u-t02-2570').status).toBe('submitted')
 })
 
-test('signed files panel offers the draft download and limits to 5 files', async () => {
+test('signed files panel opens the PA1 document and limits to 5 files', async () => {
   const { wrapper } = await mountPage({ route: '/me/pa/2570/signed', accountKey: 'teacher-b' })
   await flushPromises()
   await wrapper.find('[data-test=download-draft]').trigger('click')
   await flushPromises()
-  expect(document.body.textContent).toContain('ตัวอย่าง: ไฟล์จริงสร้างโดยระบบหลังเชื่อม backend')
+  expect(document.body.querySelector('[role=dialog] [data-test=doc-pa]')).not.toBeNull()
   expect(wrapper.text()).toContain('สูงสุด 5 ไฟล์')
+  wrapper.unmount()
 })

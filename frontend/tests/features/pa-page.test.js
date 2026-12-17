@@ -81,3 +81,8 @@ test('[final review] logging out right after typing keeps the typed text', async
   expect(db.get('paAgreements', 'pa-u-t01-2570').workload.some((r) => r.title === 'พิมพ์แล้วออกจากระบบทันที')).toBe(true)
   expect(document.body.textContent).not.toContain('Cannot read properties')
 })
+
+test('challenge section shows the expected-level paragraph of the PA standing', async () => {
+  const { wrapper } = await mountPage({ route: '/me/pa/2570/challenge-method', accountKey: 'teacher-a' })
+  expect(wrapper.find('[data-test=expected-level]').text()).toContain('การแก้ไขปัญหา การจัดการเรียนรู้และพัฒนาคุณภาพการเรียนรู้ของผู้เรียน')
+})

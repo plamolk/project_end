@@ -5,7 +5,7 @@ import { withLatency, setMockLatency, setMockFailureRate } from '@/api/mock/late
 
 test('api facade picks mock by default', () => {
   expect(typeof api.teacher.getPa).toBe('function')
-  expect(typeof api.auth.loginDemo).toBe('function')
+  expect(typeof api.auth.login).toBe('function')
 })
 
 test('withLatency resolves the value', async () => {

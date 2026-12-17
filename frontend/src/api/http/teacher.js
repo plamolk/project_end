@@ -10,3 +10,4 @@ export const submitSalary = (evaluationId) => httpClient.post(`/teacher/salary-e
 export const getSummary = (userId, roundId) => httpClient.get('/teacher/summary', { params: { round: roundId } })
 export const updateShare = (userId, roundId, patch) => httpClient.patch(`/teacher/shares/${roundId}`, patch)
 export const regenerateShare = (userId, roundId) => httpClient.post(`/teacher/shares/${roundId}/regenerate`)
+export const getDocuments = (userId, { roundId, fiscalYear } = {}) => httpClient.get('/teacher/documents', { params: { round: roundId, year: fiscalYear } })

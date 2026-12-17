@@ -55,11 +55,11 @@ export const DEMO_ACCOUNTS = Object.freeze({
   'teacher-b': 'u-t02',
   'teacher-c': 'u-t03',
   'teacher-e': 'u-t05',
+  'first-login': 'u-t12',
   director: 'u-dir',
   external: 'u-ext',
   hr: 'u-hr',
   admin: 'u-admin',
-  'not-found': null,
 })
 
 export const DEMO_ACCOUNT_LIST = [
@@ -67,9 +67,15 @@ export const DEMO_ACCOUNT_LIST = [
   { id: 'teacher-b', userId: 'u-t02', label: 'ครูสมมติ ข.', description: 'ครู · ส่ง PA1 แล้ว กำลังประเมินตนเอง', email: 'teacher02@example.ac.th' },
   { id: 'teacher-c', userId: 'u-t03', label: 'ครูสมมติ ค.', description: 'ครู · ส่งแล้วและถูกล็อก มีผลรอบก่อนครบ', email: 'teacher03@example.ac.th' },
   { id: 'teacher-e', userId: 'u-t05', label: 'ครูสมมติ จ.', description: 'ครู + ผู้ประเมิน · หัวหน้าแผนก', email: 'teacher05@example.ac.th' },
+  { id: 'first-login', userId: 'u-t12', label: 'ครูสมมติ ฏ.', description: 'ครู · เข้าครั้งแรก ต้องตั้งรหัสผ่านใหม่และ Google Authenticator', email: 'teacher12@example.ac.th' },
   { id: 'director', userId: 'u-dir', label: 'ผู้อำนวยการสมมติ', description: 'ผู้ประเมิน · ผู้บริหาร', email: 'director@example.ac.th' },
   { id: 'external', userId: 'u-ext', label: 'ผู้ทรงคุณวุฒิสมมติ', description: 'ผู้ประเมินภายนอก · เห็นครู 2 คน', email: 'expert.external@example.ac.th' },
   { id: 'hr', userId: 'u-hr', label: 'เจ้าหน้าที่งานบุคลากรสมมติ', description: 'งานบุคลากร', email: 'hr01@example.ac.th' },
-  { id: 'admin', userId: 'u-admin', label: 'แอดมินสมมติ', description: 'แอดมิน · ต้องยืนยันตัวตน 2 ชั้น', email: 'admin@example.ac.th' },
-  { id: 'not-found', userId: null, label: 'อีเมลที่ไม่มีในระบบ', description: 'ตัวอย่างบัญชีที่แอดมินยังไม่ได้เพิ่ม', email: 'somchai.example@gmail.com' },
+  { id: 'admin', userId: 'u-admin', label: 'แอดมินสมมติ', description: 'แอดมิน · มีรหัสสำรอง 2FA', email: 'admin@example.ac.th' },
 ]
+
+// รหัสผ่านของบัญชีตัวอย่างทุกบัญชี (โหมดข้อมูลสมมติเท่านั้น แสดงบนหน้าเข้าระบบ)
+export const DEMO_PASSWORD = 'Demo1234'
+
+// รหัสสำรอง 2FA ของแอดมินตัวอย่าง (เก็บเป็น hash ในข้อมูลสมมติ)
+export const DEMO_BACKUP_CODES = Object.freeze(['QK7M-2HXP', 'WD4N-8RTC', 'ZP3F-6LVB', 'HB9S-4KJE', 'MC2T-7YQG', 'RF5W-3NDA', 'TL8P-9GUX', 'VJ6E-2CSM', 'XN4H-5BWK', 'YG3D-8FRL'])

@@ -3,9 +3,10 @@ import { computed, ref, watch } from 'vue'
 import Drawer from 'primevue/drawer'
 import Button from 'primevue/button'
 import { useConfirm } from 'primevue/useconfirm'
-import { POLICY } from '@/config/policy'
 import { ROLE_LABELS, ROLE_DESCRIPTIONS, STANDING_LABELS, STANDING_ORDER, CAPACITY_LABELS, USER_TYPE_LABELS } from '@/constants/labels'
 import StatusBadge from '@/components/StatusBadge.vue'
+import api from '@/api'
+import AccountResetActions from '@/features/hr/accounts/AccountResetActions.vue'
 
 const props = defineProps({
   visible: { type: Boolean, default: false },
@@ -21,6 +22,13 @@ watch(() => [props.visible, props.user], () => {
   if (props.visible && props.user) form.value = JSON.parse(JSON.stringify({ type: 'internal', roles: [], departmentId: '', standing: '', org: '', ...props.user }))
 }, { immediate: true })
 const isNew = computed(() => !props.user?.id)
+const account = ref(null)
+async function loadAccount() {
+  account.value = null
+  if (!props.visible || !props.user?.id) return
+  try { account.value = await api.auth.getAccount(props.user.id) } catch { account.value = null }
+}
+watch(() => [props.visible, props.user?.id], loadAccount, { immediate: true })
 const ROLE_ORDER = ['teacher', 'evaluator', 'hr', 'admin']
 function toggleRole(role, on) {
   const s = new Set(form.value.roles)
@@ -50,7 +58,7 @@ function askDisable() {
         </div>
       </fieldset>
       <label class="field"><span>ชื่อ-สกุล</span><input v-model="form.name" data-test="user-name" type="text" class="text-input" required /></label>
-      <label class="field"><span>อีเมลสำหรับเข้าสู่ระบบ</span><input v-model="form.email" data-test="user-email" type="email" class="text-input" required /><small class="text-2">{{ form.type === 'external' ? 'บัญชี Google ส่วนตัวของผู้ประเมินภายนอก' : 'อีเมลที่ใช้กับ Google หรือ SSO ของวิทยาลัย' }}</small></label>
+      <label class="field"><span>อีเมล</span><input v-model="form.email" data-test="user-email" type="email" class="text-input" required /><small class="text-2">{{ isNew ? 'ชื่อผู้ใช้สร้างจากส่วนหน้า @ ของอีเมล · ออกรหัสผ่านชั่วคราวได้หลังบันทึก' : 'อีเมลติดต่อ · เปลี่ยนอีเมลแล้วชื่อผู้ใช้ยังเหมือนเดิม' }}</small></label>
       <label v-if="form.type === 'internal'" class="field"><span>แผนก</span>
         <select v-model="form.departmentId" class="text-input"><option value="">ไม่มีแผนก</option><option v-for="d in departments" :key="d.id" :value="d.id">{{ d.name }}</option></select>
       </label>
@@ -73,7 +81,11 @@ function askDisable() {
         <span v-else class="text-sm text-2">ไม่มีตำแหน่ง</span>
         <small class="text-2">ตำแหน่งหัวหน้าแผนกและผู้บริหารตั้งที่หน้าแผนก ผู้บริหาร และระบบ</small>
       </div>
-      <p v-if="!POLICY.passwordLogin" class="text-xs text-2">ระบบนี้เข้าด้วย Google หรือ SSO เท่านั้น จึงไม่มีชื่อผู้ใช้และรหัสผ่าน</p>
+      <div v-if="!isNew && account" class="field" data-test="user-account">
+        <span>การเข้าสู่ระบบ</span>
+        <span class="text-sm" data-test="user-username">ชื่อผู้ใช้ <strong class="num">{{ account.username }}</strong> · {{ !account.hasPassword ? 'ยังไม่มีรหัสผ่าน' : account.mustChangePassword ? 'รอตั้งรหัสผ่านใหม่' : 'มีรหัสผ่านแล้ว' }} · {{ account.twoFactorEnabled ? 'เปิดใช้ 2FA แล้ว' : 'ยังไม่ได้ตั้ง 2FA' }}</span>
+        <AccountResetActions :account="account" @changed="loadAccount" />
+      </div>
       <p v-if="error" class="text-sm" style="color: var(--brand-700)" role="alert">{{ error }}</p>
 
       <div class="flex flex-col gap-2 pt-2" style="border-top: 1px solid var(--line)">

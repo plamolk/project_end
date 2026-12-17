@@ -9,6 +9,7 @@ import { pushNotification } from './notifications'
 import { formatThaiDate } from '@/utils/format'
 import { isPaTextLocked, isPastDeadline, hasEvaluationStarted } from '@/domain/status'
 import { LEVEL_DESCRIPTIONS_4, LEVEL_DESCRIPTIONS_C2 } from '@/mocks/seed/indicator-texts'
+import { COLLEGE_NAME, STANDING_LABELS } from '@/constants/labels'
 
 
 const roundLabel = (r) => `${r.fiscalYear} รอบ ${r.number}`
@@ -297,13 +298,6 @@ export const getSummary = withLatency((userId, roundId) => {
       : [],
     // ความเห็นรายข้อ ครูเห็นหลังผู้ประเมินยืนยันครบ (สเปก 7.3)
     itemComments: confirmedAll && pa ? itemCommentsOf(db, pa, assignments) : [],
-    paOutline: pa
-      ? {
-          indicators: pa.indicators.filter((i) => i.part === 'standard').map((i) => ({ code: i.code, title: i.title })),
-          hasWorkloadEvidence: Object.values(pa.workloadEvidence || {}).some((l) => l.length),
-          evidenceCount: pa.entries.reduce((n, e) => n + (e.evidence || []).length, 0) + (pa.challenge?.evidence || []).length,
-        }
-      : null,
     share: shareFor(db, userId, round.id),
   }
 })
@@ -325,4 +319,33 @@ export const regenerateShare = withLatency((userId, roundId) => {
   db.update('shares', old.id, { revoked: true })
   const token = newToken()
   return db.insert('shares', { ...old, id: token, token, revoked: false })
+})
+
+// ---------- เอกสารสำหรับยื่นประเมิน (PA1 + แบบประเมินตนเอง) ----------
+/** ข้อมูลสำหรับพิมพ์ PA1 และแบบประเมินตนเองของรอบ · self = null ถ้ายังไม่ส่ง PA1 หรือรอบนี้ไม่มีแบบประเมิน */
+export const getDocuments = withLatency((userId, { roundId, fiscalYear } = {}) => {
+  const db = getMockDb()
+  const user = db.get('users', userId)
+  if (!user) throw new ApiError('NOT_FOUND', 'ไม่พบผู้ใช้')
+  let round = null
+  if (roundId) {
+    round = db.get('rounds', roundId)
+    if (!round) throw new ApiError('NOT_FOUND', 'ไม่พบรอบประเมินนี้')
+  }
+  const { pa, signerName } = paContext(db, userId, round ? round.fiscalYear : fiscalYear)
+  const evaluations = db.find('salaryEvaluations', (e) => e.userId === userId && e.paId === pa.id)
+  if (!round) {
+    const candidates = db.find('rounds', (r) => r.fiscalYear === pa.fiscalYear && evaluations.some((e) => e.roundId === r.id)).sort((a, b) => b.number - a.number)
+    round = candidates.find((r) => r.status === 'open') || candidates[0] || null
+  }
+  const evaluation = round ? evaluations.find((e) => e.roundId === round.id) || null : null
+  const dept = db.get('departments', user.departmentId)
+  return {
+    college: COLLEGE_NAME,
+    teacher: { name: user.name, standingLabel: STANDING_LABELS[pa.standing || user.standing] || '', departmentName: dept?.name || '' },
+    pa,
+    signerName,
+    round: round ? { id: round.id, label: roundLabel(round), fiscalYear: round.fiscalYear, number: round.number } : null,
+    self: pa.status === 'submitted' && evaluation ? { evaluation, c3Items: db.all('c3Items').sort((a, b) => a.order - b.order) } : null,
+  }
 })

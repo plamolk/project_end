@@ -1,6 +1,10 @@
 // ค่าตั้งต้นระหว่างรอคำตอบอาจารย์ (เอกสารออกแบบหัวข้อ 10) เปลี่ยนได้ที่ไฟล์นี้ที่เดียว
 export const POLICY = Object.freeze({
-  passwordLogin: false, // Q14, Q15
+  passwordLogin: true, // มติ 17 ธ.ค.: ชื่อผู้ใช้ + รหัสผ่าน + Google Authenticator ทุกบทบาท
+  loginMaxAttempts: 5,
+  loginLockMinutes: 15,
+  passwordMinLength: 8,
+  backupCodeCount: 10,
   finalScore: 'average_confirmed', // Q4, D12
   paDoneBy: 'teacher_submit', // Q11
   selfAssessBothRounds: true, // Q12

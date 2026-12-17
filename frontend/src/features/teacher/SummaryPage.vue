@@ -3,7 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useToast } from 'primevue/usetoast'
 import Select from 'primevue/select'
-import { IconDownload, IconMessage, IconInfoCircle } from '@tabler/icons-vue'
+import { IconMessage, IconInfoCircle } from '@tabler/icons-vue'
 import api from '@/api'
 import { useAuthStore } from '@/stores/auth'
 import { CAPACITY_LABELS } from '@/constants/labels'
@@ -14,8 +14,7 @@ import SkeletonBlock from '@/components/SkeletonBlock.vue'
 import ErrorState from '@/components/ErrorState.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import ResultTable from './summary/ResultTable.vue'
-import PdfOptions from './summary/PdfOptions.vue'
-import PdfPreview from '@/components/PdfPreview.vue'
+import DocumentExport from './documents/DocumentExport.vue'
 import SharePanel from './summary/SharePanel.vue'
 
 const route = useRoute()
@@ -27,7 +26,6 @@ const state = ref('loading')
 const errorMessage = ref('')
 const data = ref(null)
 const shareBusy = ref(false)
-const pdf = ref({ docType: 'pa', components: ['c1', 'c2', 'c3'], coverDate: new Date().toISOString().slice(0, 10), attachEvidence: true, signaturePage: true })
 
 async function load() {
   state.value = 'loading'
@@ -71,9 +69,6 @@ async function regenerate() {
   }
 }
 
-function downloadPdf() {
-  toast.add({ severity: 'info', summary: 'ดาวน์โหลด PDF', detail: 'ต้องเชื่อมต่อ backend ก่อน จึงจะสร้างไฟล์ PDF จริงได้', life: 5000 })
-}
 const breadcrumb = [{ label: 'รอบประเมินของฉัน', to: '/me/rounds' }, { label: 'บทสรุป' }]
 </script>
 
@@ -135,13 +130,8 @@ const breadcrumb = [{ label: 'รอบประเมินของฉัน',
 
       <section class="card p-5 sm:p-6" aria-labelledby="pdf-title" data-aos="fade-up" data-aos-delay="60">
         <h2 id="pdf-title" class="text-lg font-semibold mb-4">เอกสาร PDF</h2>
-        <div class="grid gap-6 lg:grid-cols-[320px_1fr]">
-          <div class="flex flex-col gap-4">
-            <PdfOptions v-model="pdf" />
-            <button type="button" data-test="download-pdf" class="primary-btn" @click="downloadPdf"><IconDownload :size="18" aria-hidden="true" />ดาวน์โหลด PDF</button>
-          </div>
-          <PdfPreview :options="pdf" :outline="data.paOutline" />
-        </div>
+        <p class="text-sm text-2 mb-4">ส่งออกเฉพาะเอกสารที่ใช้ยื่นประเมิน: PA1 ของปีงบ {{ data.fiscalYear }} และแบบประเมินตนเองของรอบนี้</p>
+        <DocumentExport :types="['pa', 'self']" :round-id="data.roundId" />
       </section>
 
       <section class="card p-5 sm:p-6" aria-labelledby="share-title" data-aos="fade-up" data-aos-delay="120">
@@ -155,6 +145,4 @@ const breadcrumb = [{ label: 'รอบประเมินของฉัน',
 <style scoped>
 .comment { display: flex; gap: 10px; padding: 12px 16px; }
 .comment + .comment { border-top: 1px solid var(--line); }
-.primary-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 18px; border-radius: var(--radius-control); background: var(--brand-600); color: #fff; font-weight: 500; }
-.primary-btn:hover { background: var(--brand-700); }
 </style>

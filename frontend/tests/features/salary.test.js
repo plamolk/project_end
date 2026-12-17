@@ -58,12 +58,13 @@ test('component 2 level 4 shows "= 8 คะแนน"', async () => {
   expect(wrapper.find('[data-test=c2-points]').text()).toBe('= 8 คะแนน')
 })
 
-test('component 3 shows placeholder items with a pending tag', async () => {
+test('component 3 shows the 10 official items without pending tags', async () => {
   const { wrapper } = await mountPage({ route: '/me/salary/2570-1?tab=c3', accountKey: 'teacher-b' })
   await flushPromises()
   expect(wrapper.findAll('[data-test=c3-item]')).toHaveLength(10)
-  expect(wrapper.text()).toContain('[ข้อ 2 · รอรายการจากแบบฟอร์มจริง]')
+  expect(wrapper.text()).not.toContain('รอรายการจากแบบฟอร์มจริง')
   expect(wrapper.text()).toContain('ยึดมั่นในสถาบันหลักของประเทศ')
+  expect(wrapper.text()).toContain('มีวินัยและการรักษาวินัย')
 })
 
 test('incomplete self-assessment cannot be sent and lists what is missing', async () => {
@@ -107,4 +108,29 @@ test('teacher-c: locked because evaluators started; levels are read-only', async
 test('saveSalary refuses changes once evaluators started', async () => {
   await mountPage({ route: '/login' })
   await expect(api.teacher.saveSalary('se-u-t03-2570-1', { self: {} })).rejects.toMatchObject({ code: 'CONFLICT' })
+})
+
+test('salary page opens the self-assessment document', async () => {
+  const { wrapper } = await mountPage({ route: '/me/salary/2569-2', accountKey: 'teacher-a' })
+  await flushPromises()
+  await wrapper.find('[data-test=open-self-doc]').trigger('click')
+  await flushPromises()
+  expect(document.body.querySelector('[role=dialog] [data-test=doc-self]')).not.toBeNull()
+  wrapper.unmount()
+})
+
+test('[review] opening the self-assessment document right after a change includes it', async () => {
+  const { wrapper, db } = await mountPage({ route: '/me/salary/2570-1/ind-1.4', accountKey: 'teacher-b' })
+  await flushPromises()
+  const ev = db.get('salaryEvaluations', 'se-u-t02-2570-1')
+  const pa = db.get('paAgreements', ev.paId)
+  const id = pa.indicators.find((i) => i.part === 'standard' && i.code === '1.4').id
+  const before = ev.self.c1[id]?.level ?? null
+  const level = before === 2 ? 3 : 2
+  await pickLevel(wrapper, 'self-level', level)
+  await wrapper.find('[data-test=open-self-doc]').trigger('click')
+  await flushPromises()
+  const row = document.body.querySelector('[role=dialog] [data-test="part1-row-1.4"]')
+  expect(row.textContent).toContain(String(level))
+  wrapper.unmount()
 })

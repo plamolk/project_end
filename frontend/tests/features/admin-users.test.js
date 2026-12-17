@@ -18,7 +18,7 @@ test('search finds exactly one user', async () => {
   expect(rows(wrapper)[0].text()).toContain('teacher01@example.ac.th')
 })
 
-test('saving without a role shows an error and there is no password reset', async () => {
+test('saving a new user without a role shows an error; new users have no password field', async () => {
   const { wrapper } = await open()
   await flushPromises()
   await wrapper.find('[data-test=add-user]').trigger('click')
@@ -29,7 +29,7 @@ test('saving without a role shows an error and there is no password reset', asyn
   drawer().querySelector('[data-test=user-save]').click()
   await flushPromises()
   expect(drawer().textContent).toContain('เลือกบทบาทอย่างน้อย 1 อย่าง')
-  expect(document.body.textContent).not.toContain('รีเซ็ตรหัสผ่าน')
+  expect(drawer().querySelector('[data-test=reset-password]')).toBeNull()
   expect(drawer().querySelector('input[type=password]')).toBeNull()
 })
 
@@ -92,4 +92,31 @@ test('import adds the 4 valid rows', async () => {
   await flushPromises()
   const after = Number(wrapper.find('[data-test=user-total]').text().match(/\d+/)[0])
   expect(after).toBe(before + 4)
+})
+
+test('admin drawer shows the username and can reset password and 2FA of another user', async () => {
+  const { wrapper, db } = await open()
+  await flushPromises()
+  await wrapper.find('input[data-test=user-search]').setValue('ครูสมมติ ก')
+  await flushPromises()
+  await rows(wrapper)[0].find('[data-test=edit-user]').trigger('click')
+  await flushPromises()
+  expect(drawer().querySelector('[data-test=user-username]').textContent).toContain('teacher01')
+  drawer().querySelector('[data-test=reset-2fa]').click()
+  await flushPromises()
+  document.body.querySelector('.p-confirmdialog-accept-button').click()
+  await flushPromises()
+  expect(db.get('credentials', 'u-t01').twoFactorEnabled).toBe(false)
+  expect(db.all('auditLogs').at(-1)).toMatchObject({ actorId: 'u-admin', action: 'auth.reset_2fa' })
+})
+
+test('admin cannot reset their own account from the drawer', async () => {
+  const { wrapper } = await open()
+  await flushPromises()
+  await wrapper.find('input[data-test=user-search]').setValue('แอดมินสมมติ')
+  await flushPromises()
+  await rows(wrapper)[0].find('[data-test=edit-user]').trigger('click')
+  await flushPromises()
+  expect(drawer().querySelector('[data-test=reset-password]')).toBeNull()
+  expect(drawer().textContent).toContain('บัญชีของคุณเอง')
 })

@@ -1,19 +1,16 @@
 <script setup>
-import { useToast } from 'primevue/usetoast'
+import { ref } from 'vue'
 import { IconDownload } from '@tabler/icons-vue'
 import { POLICY } from '@/config/policy'
 import EvidenceUploader from '@/components/EvidenceUploader.vue'
+import DocumentDialog from '../documents/DocumentDialog.vue'
 
 const props = defineProps({
   pa: { type: Object, required: true },
   readonly: { type: Boolean, default: false },
 })
 const emit = defineEmits(['update'])
-const toast = useToast()
-
-function downloadDraft() {
-  toast.add({ severity: 'info', summary: 'ดาวน์โหลดร่าง PA1', detail: 'ตัวอย่าง: ไฟล์จริงสร้างโดยระบบหลังเชื่อม backend', life: 4000 })
-}
+const docOpen = ref(false)
 </script>
 
 <template>
@@ -26,8 +23,8 @@ function downloadDraft() {
       <li>
         <span class="n">1</span>
         <div>
-          <p class="font-medium">ดาวน์โหลดร่าง PA1</p>
-          <button type="button" data-test="download-draft" class="btn mt-2" @click="downloadDraft"><IconDownload :size="18" aria-hidden="true" />ดาวน์โหลดร่าง PA1 ไปลงนาม</button>
+          <p class="font-medium">ดาวน์โหลด PA1</p>
+          <button type="button" data-test="download-draft" class="btn mt-2" @click="docOpen = true"><IconDownload :size="18" aria-hidden="true" />ดาวน์โหลด PA1 ไปลงนาม</button>
         </div>
       </li>
       <li><span class="n">2</span><p class="font-medium">ให้ผู้อำนวยการลงนามในเอกสาร</p></li>
@@ -39,6 +36,7 @@ function downloadDraft() {
         </div>
       </li>
     </ol>
+    <DocumentDialog v-model:visible="docOpen" header="ดาวน์โหลด PA1" :types="['pa']" :fiscal-year="pa.fiscalYear" />
   </section>
 </template>
 

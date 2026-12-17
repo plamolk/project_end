@@ -43,7 +43,11 @@ test('evidence visible to a round is what was attached before submission', () =>
 
 test('policy is frozen with spec defaults', () => {
   expect(Object.isFrozen(POLICY)).toBe(true)
-  expect(POLICY.passwordLogin).toBe(false)
+  expect(POLICY.passwordLogin).toBe(true)
+  expect(POLICY.loginMaxAttempts).toBe(5)
+  expect(POLICY.loginLockMinutes).toBe(15)
+  expect(POLICY.passwordMinLength).toBe(8)
+  expect(POLICY.backupCodeCount).toBe(10)
   expect(POLICY.mockTwoFactorCode).toBe('123456')
   expect(POLICY.maxEvidenceBytes).toBe(52428800)
   expect(POLICY.maxEvidencePerUpload).toBe(20)

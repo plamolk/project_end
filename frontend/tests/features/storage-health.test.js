@@ -29,7 +29,7 @@ test('[final review] the saved session never carries the avatar or signature ima
   await mountPage({ route: '/me/profile', accountKey: 'teacher-a' })
   const auth = useAuthStore()
   auth.setUser({ ...auth.user, avatarUrl: 'data:image/png;base64,' + 'A'.repeat(5000), signatureUrl: 'data:image/png;base64,BBBB' })
-  const raw = window.localStorage.getItem('bncc-pa-session-v1')
+  const raw = window.localStorage.getItem('bncc-pa-session-v2')
   expect(raw).not.toContain('data:image')
   expect(auth.user.avatarUrl).toContain('data:image')
 })

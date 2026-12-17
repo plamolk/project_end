@@ -12,14 +12,17 @@ body {
   min-height: 100vh;
 }
 
-h1, h2, h3, h4 {
-  line-height: 1.35;
-  margin: 0;
-  font-weight: 600;
-  color: var(--ink);
-}
+/* อยู่ใน layer base เพื่อให้ utility อย่าง mt-3 / mb-4 บน p และหัวข้อมีผล (CSS นอก layer ชนะ utility เสมอ) */
+@layer base {
+  h1, h2, h3, h4 {
+    line-height: 1.35;
+    margin: 0;
+    font-weight: 600;
+    color: var(--ink);
+  }
 
-p { margin: 0; }
+  p { margin: 0; }
+}
 
 a { color: var(--info-700); }
 
@@ -65,3 +68,17 @@ a { color: var(--info-700); }
 
 /* ข้อความ sr-only ใน th ของตารางที่เลื่อนแนวนอนได้ต้องถูกตัดในกล่อง ไม่ดันความกว้างทั้งหน้า */
 .overflow-x-auto { position: relative; }
+
+/* พิมพ์เอกสาร (usePrint): ซ่อนแอปทั้งหมด แสดงเฉพาะ .print-root */
+.print-root { display: none; }
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm 18mm 15mm 22mm;
+    @bottom-left { content: 'ตัวอย่าง ยังไม่ใช่แบบฟอร์มทางการ'; font-family: 'Sarabun', sans-serif; font-size: 10pt; color: #b91c1c; }
+    @bottom-right { content: 'หน้า ' counter(page); font-family: 'Sarabun', sans-serif; font-size: 10pt; color: #555; }
+  }
+  body.is-printing { background: #fff; }
+  body.is-printing > *:not(.print-root) { display: none !important; }
+  body.is-printing .print-root { display: block; }
+}

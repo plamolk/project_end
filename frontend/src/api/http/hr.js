@@ -17,3 +17,4 @@ export const copyIndicatorSet = (fromStanding, toStanding) => httpClient.post('/
 export const listC3Items = () => httpClient.get('/hr/c3-items')
 export const getC2Criteria = () => httpClient.get('/hr/c2-criteria')
 export const saveC3Item = (item) => httpClient.put(`/hr/c3-items/${item.id}`, item)
+export const getCase = (evaluationId) => httpClient.get(`/hr/evaluations/${evaluationId}`)

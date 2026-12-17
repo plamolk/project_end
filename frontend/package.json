@@ -12,12 +12,14 @@
   },
   "dependencies": {
     "@fontsource/ibm-plex-sans-thai": "^5.3.1",
+    "@fontsource/sarabun": "^5.3.1",
     "@primeuix/themes": "2.0.3",
     "@tabler/icons-vue": "^3.57.0",
     "aos": "^2.3.4",
     "axios": "^1.22.0",
     "pinia": "^4.1.0",
     "primevue": "4.5.5",
+    "qrcode": "^1.5.4",
     "vue": "^3.5.47",
     "vue-router": "^5.7.0"
   },

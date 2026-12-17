@@ -70,13 +70,14 @@ test('public share data never includes ID card or salary fields', async () => {
   expect(res.data.scores.total).toBe(86.4)
 })
 
-test('PDF download explains that a backend is needed', async () => {
+test('summary page offers PA1 and self-assessment documents', async () => {
   const { wrapper } = await mountPage({ route: '/me/summary?round=2569-2', accountKey: 'teacher-a' })
   await flushPromises()
-  expect(wrapper.findAll('[data-test=pdf-page]').length).toBeGreaterThan(5)
-  await wrapper.find('[data-test=download-pdf]').trigger('click')
-  await flushPromises()
-  expect(document.body.textContent).toContain('ต้องเชื่อมต่อ backend ก่อน')
+  const exp = wrapper.find('[data-test=document-export]')
+  expect(exp.text()).toContain('PA1')
+  expect(exp.text()).toContain('แบบประเมินตนเอง')
+  expect(exp.find('.doc-preview [data-test=doc-pa]').exists()).toBe(true)
+  expect(wrapper.text()).not.toContain('เล่ม PA ฉบับเต็ม')
 })
 
 test('profile: phone can be saved; email and standing are read-only', async () => {

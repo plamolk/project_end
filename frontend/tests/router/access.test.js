@@ -26,6 +26,16 @@ test('admin without 2FA → /login/2fa', () => {
   expect(resolveAccess(r('/admin/users', { roles: ['admin'] }), adminNo2fa)).toEqual({ redirect: '/login/2fa' })
 })
 
+test('pending login step wins over everything else', () => {
+  const pending = { ...teacher, currentRole: null, pendingPath: '/login/change-password' }
+  expect(resolveAccess(r('/me/rounds', { roles: ['teacher'] }), pending)).toEqual({ redirect: '/login/change-password' })
+  expect(resolveAccess(r('/login/2fa', { layout: 'auth' }), pending)).toEqual({ redirect: '/login/change-password' })
+  expect(resolveAccess(r('/login/change-password', { layout: 'auth' }), pending)).toEqual({ ok: true })
+  expect(resolveAccess(r('/choose-role', { layout: 'auth' }), pending)).toEqual({ redirect: '/login/change-password' })
+  expect(resolveAccess(r('/login/2fa-setup', { layout: 'auth' }), anon)).toEqual({ redirect: '/login' })
+  expect(resolveAccess(r('/login/2fa', { layout: 'auth' }), teacher)).toEqual({ redirect: '/me/rounds' })
+})
+
 test('logged in without a role → /choose-role', () => {
   expect(resolveAccess(r('/me/rounds', { roles: ['teacher'] }), multiNoRole)).toEqual({ redirect: '/choose-role' })
 })
@@ -42,6 +52,7 @@ test('navigation per role', () => {
   expect(navFor('teacher').map((n) => n.to)).toEqual(['/me/rounds', '/me/pa', '/me/salary', '/me/summary', '/me/profile'])
   expect(bottomNavFor('teacher')).toHaveLength(4)
   expect(bottomNavFor('hr')).toHaveLength(0)
+  expect(navFor('hr').map((n) => n.to)).toEqual(['/hr/rounds', '/hr/summary', '/hr/indicators', '/hr/accounts'])
   const adminNav = navFor('admin')
   expect(adminNav.find((n) => n.children)?.label).toBe('ดูข้อมูลงานบุคลากร (อ่านอย่างเดียว)')
 })

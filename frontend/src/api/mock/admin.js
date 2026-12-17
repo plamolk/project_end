@@ -6,9 +6,18 @@ import { averageScores } from '@/domain/scoring'
 import { scoresOf } from '@/domain/score-sheet'
 import { gradeOf } from '@/domain/grade'
 import { POSITION_LABELS } from '@/constants/labels'
+import { usernameFromEmail } from '@/mocks/seed/credentials'
 
 const ROLES = ['admin', 'hr', 'teacher', 'evaluator']
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+/** บัญชีใหม่ยังไม่มีรหัสผ่าน · งานบุคลากร/แอดมินออกรหัสชั่วคราวจากหน้ารีเซ็ต */
+function addCredentials(db, user) {
+  const base = usernameFromEmail(user.email) || user.id
+  let username = base
+  for (let n = 2; db.find('credentials', (c) => c.username === username).length; n += 1) username = `${base}-${n}`
+  db.insert('credentials', { id: user.id, username, salt: null, hash: null, mustChangePassword: true, twoFactorEnabled: false, secret: null, pendingSecret: null, backupCodeHashes: [], failedCount: 0, lockedUntil: null })
+}
 
 export function audit(db, action, detail, actorId = 'u-admin') {
   db.insert('auditLogs', { id: `au-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, at: new Date().toISOString(), actorId, action, detail })
@@ -57,6 +66,7 @@ export const saveUser = withLatency((user) => {
     return saved
   }
   const saved = db.insert('users', { id: `u-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, phone: '', avatarUrl: '', signatureUrl: '', status: 'never_logged_in', ...fields })
+  addCredentials(db, saved)
   audit(db, 'user.create', `เพิ่มบัญชี ${saved.name}`)
   return saved
 })
@@ -105,7 +115,8 @@ export const confirmImport = withLatency((rows) => {
   for (const r of rows || []) {
     if (r.error) continue
     if (db.find('users', (u) => u.email.toLowerCase() === r.email.toLowerCase()).length) continue
-    db.insert('users', { id: `u-imp-${Date.now().toString(36)}${added}`, name: r.name, email: r.email, roles: r.roles, departmentId: r.departmentId, standing: r.standing, type: 'internal', org: null, phone: '', avatarUrl: '', signatureUrl: '', status: 'never_logged_in' })
+    const created = db.insert('users', { id: `u-imp-${Date.now().toString(36)}${added}`, name: r.name, email: r.email, roles: r.roles, departmentId: r.departmentId, standing: r.standing, type: 'internal', org: null, phone: '', avatarUrl: '', signatureUrl: '', status: 'never_logged_in' })
+    addCredentials(db, created)
     added += 1
   }
   audit(db, 'user.import', `นำเข้าบัญชี ${added} รายการ`)
@@ -302,9 +313,14 @@ export const runBackup = withLatency(() => {
 })
 
 /** โหมดข้อมูลสมมติไม่กู้คืนจริง บันทึกเหตุการณ์อย่างเดียว */
-export const restoreBackup = withLatency(() => {
+export const restoreBackup = withLatency(({ source = 'latest', fileName = '' } = {}) => {
   const db = getMockDb()
-  audit(db, 'backup.restore', 'สั่งกู้คืนข้อมูลจากสำรองล่าสุด (ตัวอย่าง)')
+  if (source === 'file') {
+    if (!/\.(zip|sql|sql\.gz)$/i.test(fileName)) throw new ApiError('VALIDATION', 'ไฟล์สำรองต้องเป็น .zip, .sql หรือ .sql.gz')
+    audit(db, 'backup.restore', `สั่งกู้คืนข้อมูลจากไฟล์ ${fileName} (ตัวอย่าง)`)
+  } else {
+    audit(db, 'backup.restore', 'สั่งกู้คืนข้อมูลจากสำรองล่าสุด (ตัวอย่าง)')
+  }
   return { restored: false }
 })
 

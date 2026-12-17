@@ -4,7 +4,7 @@ export const GRADES = Object.freeze([
   { key: 'very_good', label: 'ดีมาก', min: 80 },
   { key: 'good', label: 'ดี', min: 70 },
   { key: 'fair', label: 'พอใช้', min: 60 },
-  { key: 'improve', label: 'ต้องปรับปรุง', min: -Infinity },
+  { key: 'improve', label: 'ปรับปรุง', min: -Infinity },
 ])
 
 export function gradeOf(total) {

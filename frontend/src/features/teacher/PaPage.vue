@@ -207,7 +207,7 @@ const breadcrumb = computed(() => [{ label: 'รอบประเมินข�
           <BasicInfoEditor v-if="editorKind === 'basic'" :pa="draft" :signer-name="ctx.signerName" :locked-text="lockedText" :readonly="readonly" @update="update" />
           <WorkloadEditor v-else-if="editorKind === 'workload'" :key="item.key" :pa="draft" :category="item.key.replace('workload-', '')" :locked-text="lockedText" :readonly="readonly" @update="update" />
           <IndicatorEditor v-else-if="editorKind === 'indicator' && selectedIndicator" :key="item.key" :indicator="selectedIndicator" :entries="indicatorEntries" :locked-text="lockedText" :readonly="readonly" @update:entries="updateEntries" />
-          <ChallengeEditor v-else-if="editorKind === 'challenge'" :challenge="draft.challenge" :focus="item.key.replace('challenge-', '')" :locked-text="lockedText" :readonly="readonly" @update:challenge="update({ challenge: $event })" />
+          <ChallengeEditor v-else-if="editorKind === 'challenge'" :challenge="draft.challenge" :standing="draft.standing || ''" :focus="item.key.replace('challenge-', '')" :locked-text="lockedText" :readonly="readonly" @update:challenge="update({ challenge: $event })" />
           <SignedFilesPanel v-else-if="editorKind === 'signed'" :pa="draft" :readonly="readonly" @update="update" />
           <SubmitPanel v-else-if="editorKind === 'submit'" :pa="draft" :missing="missing" :base-path="`/me/pa/${fiscalYear}`" :readonly="readonly" :pending="submitting" @submit="submitPa" />
         </template>

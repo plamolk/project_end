@@ -13,7 +13,7 @@ test('persists writes across instances', () => {
 })
 
 test('corrupted JSON falls back to seed', () => {
-  const s = memoryStorage({ 'bncc-pa-mock-v1': '{bad' })
+  const s = memoryStorage({ 'bncc-pa-mock-v2': '{bad' })
   const db = createMockDb({ seed, storage: s })
   expect(db.all('users')).toHaveLength(1)
 })

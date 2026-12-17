@@ -9,7 +9,10 @@ const tableRows = (wrapper) => wrapper.findAll('[data-test=indicator-table] tbod
 const drawer = () => document.body.querySelector('[data-test=indicator-drawer]')
 
 test('empty standing offers copying a set; copying from ชำนาญการ gives 22 items', async () => {
-  const { wrapper } = await mountPage({ route: '/hr/indicators?tab=senior_professional', accountKey: 'hr' })
+  const { wrapper } = await mountPage({
+    route: '/hr/indicators?tab=senior_professional', accountKey: 'hr',
+    beforeMount: ({ db }) => { db.find('indicators', (i) => i.standing === 'senior_professional').forEach((i) => db.remove('indicators', i.id)) },
+  })
   await flushPromises()
   expect(wrapper.text()).toContain('ยังไม่มีชุดตัวชี้วัดของวิทยฐานะนี้')
   await wrapper.find('[data-test=copy-set]').trigger('click')
@@ -54,8 +57,12 @@ test('renaming an indicator does not change PA1 that already started', async () 
   expect(pa.indicators.find((i) => i.id === 'professional:standard:1.1').title).toBe('สร้างและหรือพัฒนาหลักสูตร')
 })
 
-test('editing component 3 item 2 removes its placeholder tag', async () => {
-  const { wrapper } = await mountPage({ route: '/hr/indicators?tab=c23', accountKey: 'hr' })
+test('c3 shows the official text; editing a placeholder item removes its tag', async () => {
+  const { wrapper } = await mountPage({
+    route: '/hr/indicators?tab=c23', accountKey: 'hr',
+    beforeMount: ({ db }) => { db.update('c3Items', 'c3-2', { text: '[รอข้อความจากแบบฟอร์มจริง]', isPlaceholder: true }) },
+  })
+  expect(wrapper.find('[data-test=c3-row-10] textarea').element.value).toBe('มีวินัยและการรักษาวินัย')
   await flushPromises()
   const row = () => wrapper.find('[data-test=c3-row-2]')
   expect(row().text()).toContain('รอรายการจากแบบฟอร์มจริง')

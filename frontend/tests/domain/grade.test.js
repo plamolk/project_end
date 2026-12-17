@@ -13,6 +13,6 @@ test('grade boundaries', () => {
 })
 
 test('grade labels in Thai', () => {
-  expect(GRADES.map((g) => g.label)).toEqual(['ดีเด่น', 'ดีมาก', 'ดี', 'พอใช้', 'ต้องปรับปรุง'])
+  expect(GRADES.map((g) => g.label)).toEqual(['ดีเด่น', 'ดีมาก', 'ดี', 'พอใช้', 'ปรับปรุง'])
   expect(gradeOf(86.4).label).toBe('ดีมาก')
 })

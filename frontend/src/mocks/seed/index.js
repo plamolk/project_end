@@ -6,6 +6,8 @@ import { buildIndicatorSet, C3_ITEMS } from './indicators'
 import { buildPa } from './pa'
 import { BANDS, evaluatorScores, selfScores, supervisorsOf, makeEvaluation, makeAssignment } from './salary'
 import { resetIds } from './util'
+import { STANDING_ORDER } from '@/constants/labels'
+import { buildCredentials } from './credentials'
 
 export { DEMO_ACCOUNTS }
 
@@ -47,7 +49,7 @@ export function buildSeed() {
   const leadership = clone(LEADERSHIP)
   const rounds = clone(ROUNDS)
   const c3Items = clone(C3_ITEMS)
-  const indicators = [...buildIndicatorSet('none'), ...buildIndicatorSet('professional')]
+  const indicators = STANDING_ORDER.flatMap((st) => buildIndicatorSet(st))
   const byId = Object.fromEntries(users.map((u) => [u.id, u]))
 
   const paAgreements = []
@@ -58,7 +60,7 @@ export function buildSeed() {
   const closedTeachers = ['u-t01', ...Object.keys(CLOSED_BANDS)]
   for (const uid of closedTeachers) {
     const user = byId[uid]
-    const standing = user.standing === 'none' || user.standing === 'professional' ? user.standing : 'professional'
+    const standing = user.standing
     const pa = buildPa({ userId: uid, fiscalYear: 2569, standing, status: 'submitted', submittedAt: '2025-11-15T03:00:00Z', date: '2025-12-01T03:00:00Z', actualResult: true, signed: true })
     paAgreements.push(pa)
     for (const roundId of ['2569-1', '2569-2']) {
@@ -196,5 +198,6 @@ export function buildSeed() {
     auditLogs,
     backups: [{ id: 'backup', lastAt: '2026-12-09T19:00:00Z', auto: true }],
     demoAccounts: clone(DEMO_ACCOUNT_LIST),
+    credentials: buildCredentials(users),
   }
 }

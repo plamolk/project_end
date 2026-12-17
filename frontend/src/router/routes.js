@@ -4,7 +4,8 @@ import ForbiddenPage from '@/features/common/ForbiddenPage.vue'
 import LoginPage from '@/features/auth/LoginPage.vue'
 import TwoFactorPage from '@/features/auth/TwoFactorPage.vue'
 import ChooseRolePage from '@/features/auth/ChooseRolePage.vue'
-import AccountNotFound from '@/features/auth/AccountNotFound.vue'
+import ChangePasswordPage from '@/features/auth/ChangePasswordPage.vue'
+import TwoFactorSetupPage from '@/features/auth/TwoFactorSetupPage.vue'
 import RoundsPage from '@/features/teacher/RoundsPage.vue'
 import PaPage from '@/features/teacher/PaPage.vue'
 import SalaryPage from '@/features/teacher/SalaryPage.vue'
@@ -15,6 +16,8 @@ import ScoringPage from '@/features/evaluator/ScoringPage.vue'
 import HrRoundsPage from '@/features/hr/RoundsPage.vue'
 import HrSummaryPage from '@/features/hr/SummaryPage.vue'
 import HrIndicatorsPage from '@/features/hr/IndicatorsPage.vue'
+import HrCasePage from '@/features/hr/CasePage.vue'
+import HrAccountsPage from '@/features/hr/AccountsPage.vue'
 import AdminUsersPage from '@/features/admin/UsersPage.vue'
 import AdminScoreEditsPage from '@/features/admin/ScoreEditsPage.vue'
 import AdminOrgPage from '@/features/admin/OrgPage.vue'
@@ -29,7 +32,8 @@ const ADMIN = ['admin']
 export const routes = [
   { path: '/login', name: 'login', component: LoginPage, meta: { layout: 'auth', title: 'เข้าสู่ระบบ' } },
   { path: '/login/2fa', name: 'two-factor', component: TwoFactorPage, meta: { layout: 'auth', title: 'ยืนยันตัวตนอีกชั้น' } },
-  { path: '/login/not-found', name: 'account-not-found', component: AccountNotFound, meta: { layout: 'auth', title: 'ไม่พบบัญชี' } },
+  { path: '/login/change-password', name: 'change-password', component: ChangePasswordPage, meta: { layout: 'auth', title: 'ตั้งรหัสผ่านใหม่' } },
+  { path: '/login/2fa-setup', name: 'two-factor-setup', component: TwoFactorSetupPage, meta: { layout: 'auth', title: 'ตั้งค่ายืนยันตัวตนสองชั้น' } },
   { path: '/choose-role', name: 'choose-role', component: ChooseRolePage, meta: { layout: 'auth', title: 'เลือกบทบาท' } },
   { path: '/', name: 'root', component: PlaceholderPage, meta: { layout: 'app', title: 'หน้าแรก' } },
 
@@ -45,6 +49,8 @@ export const routes = [
   { path: '/hr/rounds', name: 'hr-rounds', component: HrRoundsPage, meta: { layout: 'app', ...HR, title: 'รอบประเมินและติดตามสถานะ' } },
   { path: '/hr/summary', name: 'hr-summary', component: HrSummaryPage, meta: { layout: 'app', ...HR, title: 'สรุปคะแนนรวม' } },
   { path: '/hr/indicators', name: 'hr-indicators', component: HrIndicatorsPage, meta: { layout: 'app', ...HR, title: 'คลังตัวชี้วัดตามวิทยฐานะ' } },
+  { path: '/hr/accounts', name: 'hr-accounts', component: HrAccountsPage, meta: { layout: 'app', roles: ['hr'], title: 'บัญชีผู้ใช้และรหัสผ่าน' } },
+  { path: '/hr/cases/:evaluationId/:itemKey?', name: 'hr-case', component: HrCasePage, meta: { layout: 'app', ...HR, title: 'ข้อมูลการประเมินรายคน' } },
 
   { path: '/admin/users', name: 'admin-users', component: AdminUsersPage, meta: { layout: 'app', roles: ADMIN, title: 'ผู้ใช้และบทบาท' } },
   { path: '/admin/score-edits', name: 'admin-score-edits', component: AdminScoreEditsPage, meta: { layout: 'app', roles: ADMIN, title: 'แก้ไขคะแนนและประวัติ' } },

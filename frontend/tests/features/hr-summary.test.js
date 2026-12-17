@@ -9,7 +9,7 @@ beforeEach(() => mockMatchMedia({ '(min-width: 1024px)': true }))
 test('2569-2 distribution covers all 5 grades and sums to the number of teachers', async () => {
   await mountPage({ route: '/login' })
   const s = await api.hr.getSummary('2569-2')
-  expect(s.distribution.map((d) => d.label)).toEqual(['ดีเด่น', 'ดีมาก', 'ดี', 'พอใช้', 'ต้องปรับปรุง'])
+  expect(s.distribution.map((d) => d.label)).toEqual(['ดีเด่น', 'ดีมาก', 'ดี', 'พอใช้', 'ปรับปรุง'])
   expect(s.distribution.every((d) => d.count > 0)).toBe(true)
   expect(s.distribution.reduce((n, d) => n + d.count, 0)).toBe(s.rows.length)
 })
@@ -46,4 +46,11 @@ test('announcement dialog lists only ดีเด่น and ดีมาก', as
   expect(dialog).toContain('ครูสมมติ ค.')
   expect(dialog).not.toContain('ครูสมมติ ข.')
   expect(dialog).not.toContain('ครูสมมติ ฌ.')
+})
+
+test('HR summary has no export buttons', async () => {
+  const { wrapper } = await mountPage({ route: '/hr/summary?round=2569-2', accountKey: 'hr' })
+  await flushPromises()
+  expect(wrapper.text()).not.toContain('ส่งออก Excel')
+  expect(wrapper.text()).not.toContain('พิมพ์สรุป PDF')
 })

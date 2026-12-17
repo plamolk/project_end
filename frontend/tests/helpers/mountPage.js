@@ -10,9 +10,11 @@ import { useAuthStore } from '@/stores/auth'
 import { resetMockDbForTests, getMockDb } from '@/api/mock/store'
 import { setMockLatency, setMockFailureRate } from '@/api/mock/latency'
 import { primeLocaleTh } from '@/app/primevue-preset'
+import { DEMO_ACCOUNTS, DEMO_PASSWORD } from '@/mocks/seed/users'
 
-/** mount แอปทั้งตัวที่ route ที่กำหนด ด้วยบัญชีตัวอย่าง (ข้อมูล mock ใหม่ทุกครั้ง หน่วงเวลา 0) */
-export async function mountPage({ route = '/', accountKey = null, role = null, twoFactor = false, component = App, beforeMount = null, storage = undefined } = {}) {
+/** mount แอปทั้งตัวที่ route ที่กำหนด ด้วยบัญชีตัวอย่าง (ข้อมูล mock ใหม่ทุกครั้ง หน่วงเวลา 0)
+ *  เข้าระบบด้วยรหัสผ่านตัวอย่างและผ่าน 2FA ให้ (twoFactor: false = ค้างที่ขั้นรหัส 6 หลัก) */
+export async function mountPage({ route = '/', accountKey = null, role = null, twoFactor = true, component = App, beforeMount = null, storage = undefined } = {}) {
   setMockLatency(0)
   setMockFailureRate(0)
   try { window.localStorage.clear() } catch { /* ไม่มี storage */ }
@@ -22,10 +24,11 @@ export async function mountPage({ route = '/', accountKey = null, role = null, t
   const router = createAppRouter(createMemoryHistory())
   const auth = useAuthStore()
   if (accountKey) {
-    await auth.loginDemo(accountKey)
-    if (twoFactor) await auth.verifyTwoFactor('123456')
+    const username = getMockDb().get('credentials', DEMO_ACCOUNTS[accountKey])?.username
+    await auth.login(username, DEMO_PASSWORD)
+    if (twoFactor && auth.needsTwoFactor) await auth.verifyTwoFactor('123456')
     if (role) auth.chooseRole(role)
-    else if (!auth.currentRole && auth.roles.length && !auth.needsTwoFactor) auth.chooseRole(auth.roles[0])
+    else if (!auth.currentRole && auth.roles.length && !auth.pendingPath) auth.chooseRole(auth.roles[0])
   }
   if (beforeMount) await beforeMount({ db: getMockDb(), auth })
   router.push(route)

@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useToast } from 'primevue/usetoast'
 import { useConfirm } from 'primevue/useconfirm'
 import Button from 'primevue/button'
-import { IconInfoCircle, IconCircleCheck } from '@tabler/icons-vue'
+import { IconInfoCircle, IconCircleCheck, IconDownload } from '@tabler/icons-vue'
 import api from '@/api'
 import { useAuthStore } from '@/stores/auth'
 import { useBreakpoint } from '@/composables/useBreakpoint'
@@ -24,6 +24,7 @@ import SalaryKpis from './salary/SalaryKpis.vue'
 import C1SelfItem from './salary/C1SelfItem.vue'
 import C2Panel from './salary/C2Panel.vue'
 import C3Panel from './salary/C3Panel.vue'
+import DocumentDialog from './documents/DocumentDialog.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -174,14 +175,23 @@ const lockMessage = computed(() => ({
   completed: 'รอบนี้ประเมินเสร็จแล้ว ดูผลได้ในหน้าบทสรุป',
 }[data.value?.lockReason] || ''))
 const breadcrumb = [{ label: 'รอบประเมินของฉัน', to: '/me/rounds' }, { label: 'ประเมินเลื่อนขั้น' }]
+const docOpen = ref(false)
+async function openDoc() {
+  await autosave.flush()
+  docOpen.value = true
+}
 </script>
 
 <template>
   <div>
     <PageHeader title="ประเมินเลื่อนขั้นเงินเดือน" :subtitle="data ? `ปีงบประมาณ ${data.round.label}` : ''" :breadcrumb="breadcrumb" :autosave="state === 'ready' ? autosaveView : null">
-      <template v-if="evaluation" #actions><StatusBadge kind="salary" :value="evaluation.status" /></template>
+      <template v-if="evaluation" #actions>
+        <StatusBadge kind="salary" :value="evaluation.status" />
+        <button type="button" data-test="open-self-doc" class="doc-btn" @click="openDoc"><IconDownload :size="18" aria-hidden="true" />ดาวน์โหลดแบบประเมินตนเอง</button>
+      </template>
     </PageHeader>
 
+    <DocumentDialog v-if="evaluation" v-model:visible="docOpen" header="ดาวน์โหลดแบบประเมินตนเอง" :types="['self']" :round-id="data.round.id" />
     <SkeletonBlock v-if="state === 'loading'" :lines="6" />
     <EmptyState v-else-if="state === 'not_found'" title="ไม่พบรอบประเมินนี้" body="ลิงก์อาจไม่ถูกต้อง หรือคุณไม่ได้อยู่ในรอบประเมินนี้" action-label="กลับหน้าแรก" action-to="/me/rounds" />
     <EmptyState v-else-if="state === 'pa_pending'" title="ทำ PA1 ให้เสร็จก่อน" body="หน้าประเมินเลื่อนขั้นจะเปิดเมื่อส่ง PA1 ของปีงบนี้แล้ว" action-label="ไปทำ PA1" :action-to="`/me/pa/${data.round.fiscalYear}`" />
@@ -238,6 +248,8 @@ const breadcrumb = [{ label: 'รอบประเมินของฉัน',
 </template>
 
 <style scoped>
+.doc-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: var(--radius-control); background: #fff; font-size: var(--fs-14); }
+.doc-btn:hover { border-color: var(--ink); }
 .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); overflow-x: auto; }
 .tab { display: flex; flex-direction: column; justify-content: center; min-height: 48px; padding: 6px 16px; color: var(--text-2); text-decoration: none; border-bottom: 3px solid transparent; margin-bottom: -1px; white-space: nowrap; }
 .tab:hover { color: var(--ink); }
