@@ -11,6 +11,7 @@ import { useBreakpoint } from '@/composables/useBreakpoint'
 import { useAutosave } from '@/composables/useAutosave'
 import { useSubmitOnce } from '@/composables/useSubmitOnce'
 import { scoresOf, ratedCount } from '@/domain/score-sheet'
+import { maxOfItem, typeOfItem, levelLabel } from '@/domain/groups'
 import { AREA_LABELS } from '@/constants/labels'
 import { formatThaiDateTime } from '@/utils/format'
 import PageHeader from '@/components/PageHeader.vue'
@@ -39,10 +40,11 @@ const data = ref(null)
 const self = ref(null)
 const evaluation = ref(null)
 
-const TABS = [
-  { key: 'c1', label: 'องค์ 1', full: 'ผลการปฏิบัติงานตามมาตรฐานตำแหน่ง · 80' },
-  { key: 'c2', label: 'องค์ 2', full: 'การมีส่วนร่วมในการพัฒนาการศึกษา · 10' },
-  { key: 'c3', label: 'องค์ 3', full: 'วินัย คุณธรรม จริยธรรม จรรยาบรรณ · 10' },
+// ชื่อองค์ประกอบตาม ว 23 · คะแนนเต็มมาจากหมวดใน PA นี้ (งานบุคลากรแก้ได้)
+const TAB_DEFS = [
+  { key: 'c1', label: 'องค์ 1', name: 'ผลการปฏิบัติงานตามมาตรฐานตำแหน่ง', fallback: 80 },
+  { key: 'c2', label: 'องค์ 2', name: 'การมีส่วนร่วมในการพัฒนาการศึกษา', fallback: 10 },
+  { key: 'c3', label: 'องค์ 3', name: 'วินัย คุณธรรม จริยธรรม จรรยาบรรณ', fallback: 10 },
 ]
 const tab = computed(() => (['c1', 'c2', 'c3'].includes(route.query.tab) ? route.query.tab : 'c1'))
 const roundId = computed(() => data.value?.round.id)
@@ -61,22 +63,25 @@ const autosave = useAutosave(async (payload) => {
 const autosaveView = computed(() => ({ state: autosave.state.value, savedAt: autosave.savedAt.value }))
 
 const scores = computed(() => (pa.value && self.value ? scoresOf(pa.value, self.value) : null))
+const TABS = computed(() => TAB_DEFS.map((t) => ({ ...t, full: `${t.name} · ${scores.value?.full?.[t.key] ?? t.fallback}` })))
 const rated = computed(() => (pa.value && self.value ? ratedCount(pa.value, self.value) : null))
 
 const groups = computed(() => {
   if (!pa.value || !self.value) return []
-  const status = (id) => (self.value.c1?.[id]?.level ? 'done' : 'empty')
+  const lv = (id) => self.value.c1?.[id]?.level
+  const status = (id) => (typeof lv(id) === 'number' ? 'done' : 'empty')
+  const meta = (i) => levelLabel(typeOfItem(pa.value, i), lv(i.id))
   const std = pa.value.indicators.filter((i) => i.part === 'standard')
   return [
     ...[1, 2, 3].map((area) => ({
       key: `area${area}`,
       label: AREA_LABELS[area],
-      items: std.filter((i) => i.area === area).map((i) => ({ key: `ind-${i.code}`, label: `${i.code} ${i.title}`, status: status(i.id), meta: self.value.c1?.[i.id]?.level ? `ระดับ ${self.value.c1[i.id].level}` : '' })),
+      items: std.filter((i) => i.area === area).map((i) => ({ key: `ind-${i.code}`, label: `${i.code} ${i.title}`, status: status(i.id), meta: meta(i) })),
     })),
     {
       key: 'challenge',
       label: 'ประเด็นท้าทาย',
-      items: pa.value.indicators.filter((i) => i.part === 'challenge').map((i) => ({ key: `challenge-${i.code}`, label: i.title, status: status(i.id), meta: self.value.c1?.[i.id]?.level ? `ระดับ ${self.value.c1[i.id].level}` : '' })),
+      items: pa.value.indicators.filter((i) => i.part === 'challenge').map((i) => ({ key: `challenge-${i.code}`, label: i.title, status: status(i.id), meta: meta(i) })),
     },
   ]
 })
@@ -129,6 +134,16 @@ function updateSelf(patch) {
 }
 const setC1 = (id, value) => updateSelf({ c1: { ...self.value.c1, [id]: value } })
 
+// องค์ 2: ระดับเก็บที่ข้อของหมวด · งานที่ได้รับมอบหมายเก็บแยก (c2Tasks)
+const c2Item = computed(() => data.value?.c2Item || null)
+const c2View = computed(() => ({ level: self.value?.c2?.[c2Item.value?.id]?.level ?? null, tasks: self.value?.c2Tasks || [] }))
+function setC2(v) {
+  const id = c2Item.value?.id
+  updateSelf({ c2: id ? { ...self.value.c2, [id]: { ...(self.value.c2?.[id] || {}), level: v.level ?? null } } : self.value.c2, c2Tasks: v.tasks || [] })
+}
+const pickerOf = (item) => ({ max: maxOfItem(pa.value, item), yesNo: typeOfItem(pa.value, item) === 'yes_no' })
+const c3Picker = computed(() => (pa.value && data.value?.c3Items?.length ? pickerOf(pa.value.indicators.find((i) => i.id === data.value.c3Items[0].id)) : { max: 4, yesNo: false }))
+
 async function go(step) {
   await autosave.flush()
   const key = neighborKey(groups.value, selectedKey.value, step)
@@ -143,7 +158,7 @@ const missingText = computed(() => {
   const c1 = rated.value.c1Total - rated.value.c1
   const c3 = rated.value.c3Total - rated.value.c3
   if (c1) out.push(`องค์ 1 ยังไม่ประเมิน ${c1} ข้อ`)
-  if (!rated.value.c2) out.push('องค์ 2 ยังไม่เลือกระดับ')
+  if (rated.value.c2 < rated.value.c2Total) out.push('องค์ 2 ยังไม่เลือกระดับ')
   if (c3) out.push(`องค์ 3 ยังไม่ประเมิน ${c3} ข้อ`)
   return out
 })
@@ -223,6 +238,7 @@ async function openDoc() {
             :challenge="pa.challenge"
             :value="self.c1[selectedIndicator.id]"
             :descriptions="data.levelDescriptions[4]"
+            v-bind="pickerOf(selectedIndicator)"
             :readonly="!editable"
             :edit-path="`/me/pa/${data.round.fiscalYear}/${item.key}`"
             :submitted-at="evaluation.submittedAt"
@@ -230,8 +246,8 @@ async function openDoc() {
           />
         </template>
       </MasterDetail>
-      <C2Panel v-else-if="tab === 'c2'" :value="self.c2" :descriptions="data.levelDescriptions[5]" :readonly="!editable" @update:value="updateSelf({ c2: $event })" />
-      <C3Panel v-else :items="data.c3Items" :value="self.c3" :descriptions="data.levelDescriptions[4]" :readonly="!editable" @update:value="updateSelf({ c3: $event })" />
+      <C2Panel v-else-if="tab === 'c2'" :value="c2View" :descriptions="data.levelDescriptions[5]" v-bind="c2Item ? pickerOf(c2Item) : {}" :full-score="scores?.full?.c2 ?? 10" :readonly="!editable" @update:value="setC2" />
+      <C3Panel v-else :items="data.c3Items" :value="self.c3" :descriptions="data.levelDescriptions[4]" v-bind="c3Picker" :full-score="scores?.full?.c3 ?? 10" :readonly="!editable" @update:value="updateSelf({ c3: $event })" />
 
       <section v-if="editable && evaluation.status === 'draft'" class="card p-5 sm:p-6 mt-6 flex flex-col gap-3" aria-labelledby="send-title">
         <h2 id="send-title" class="text-lg font-semibold">ส่งให้ผู้ประเมิน</h2>

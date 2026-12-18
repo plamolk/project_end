@@ -24,7 +24,7 @@ test('getDocuments for teacher-a 2569-2 returns PA 2569, signer and self', async
 
 test('buildSelfDoc totals equal the summary self total', async () => {
   const docs = await api.teacher.getDocuments('u-t01', { roundId: '2569-2' })
-  const doc = buildSelfDoc(docs.pa, docs.self.evaluation, docs.self.c3Items)
+  const doc = buildSelfDoc(docs.pa, docs.self.evaluation)
   expect(doc.scores.total).toBe(92)
   expect(doc.part1).toHaveLength(15)
   expect(doc.challenge).toHaveLength(3)
@@ -69,7 +69,7 @@ test('[review] self-assessment evidence stops at the round submit time', async (
   const pa = JSON.parse(JSON.stringify(docs.pa))
   const late = { id: 'late-1', kind: 'file', name: 'หลักฐานหลังส่ง.pdf', url: '', mime: 'application/pdf', addedAt: '2099-01-01T00:00:00Z' }
   pa.entries[0].evidence = [...(pa.entries[0].evidence || []), late]
-  const doc = buildSelfDoc(pa, docs.self.evaluation, docs.self.c3Items)
+  const doc = buildSelfDoc(pa, docs.self.evaluation)
   expect(doc.evidence.some((e) => e.id === 'late-1')).toBe(false)
   expect(buildPaDoc(pa).evidence.some((e) => e.id === 'late-1')).toBe(true)
 })

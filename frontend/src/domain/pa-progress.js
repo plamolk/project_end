@@ -40,8 +40,11 @@ function statusOf(indicator, pa) {
 
 const PART_ORDER = { workload: 0, standard: 1, challenge: 2 }
 
+/** ข้อของ PA1 = ภาระงาน + ตัวชี้วัดตามมาตรฐาน + ประเด็นท้าทาย (ข้อองค์ 2–3 อยู่ในหน้าเลื่อนขั้น) */
+export const PA1_PARTS = Object.freeze(['workload', 'standard', 'challenge'])
+
 export function paProgress(pa) {
-  const indicators = [...(pa.indicators || [])].sort((a, b) => PART_ORDER[a.part] - PART_ORDER[b.part])
+  const indicators = (pa.indicators || []).filter((i) => PA1_PARTS.includes(i.part)).sort((a, b) => PART_ORDER[a.part] - PART_ORDER[b.part])
   const items = indicators.map((ind) => ({ key: itemKeyOf(ind), group: groupOf(ind), status: statusOf(ind, pa) }))
   return { done: items.filter((i) => i.status === 'done').length, total: items.length, items }
 }

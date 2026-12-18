@@ -4,6 +4,7 @@ import { getMockDb } from './store'
 import { ApiError } from '../errors'
 import { averageScores } from '@/domain/scoring'
 import { scoresOf } from '@/domain/score-sheet'
+import { scoredItemsOf, groupOfItem, maxOfItem } from '@/domain/groups'
 import { gradeOf } from '@/domain/grade'
 import { POSITION_LABELS } from '@/constants/labels'
 import { usernameFromEmail } from '@/mocks/seed/credentials'
@@ -128,24 +129,27 @@ const roundLabel = (r) => `${r.fiscalYear} รอบ ${r.number}`
 const CAPACITY_ORDER = ['director', 'deputy_academic', 'deputy_planning', 'deputy_resources', 'deputy_student_affairs', 'department_head', 'external', 'added']
 
 function itemsOf(db, pa) {
-  const c1 = pa.indicators.filter((i) => i.part !== 'workload').map((i) => ({ ref: `c1:${i.id}`, label: i.part === 'challenge' ? `องค์ 1 · ประเด็นท้าทาย · ${i.title}` : `องค์ 1 · ${i.code} ${i.title}`, max: i.scale || 4 }))
-  const c3 = db.all('c3Items').sort((a, b) => a.order - b.order).map((c) => ({ ref: `c3:${c.id}`, label: `องค์ 3 · ข้อ ${c.order}${c.isPlaceholder ? '' : ` ${c.text.slice(0, 40)}`}`, max: 4 }))
-  return [...c1, { ref: 'c2', label: 'องค์ 2 · ระดับทั้งองค์', max: 5 }, ...c3]
+  const label = (i, component) => {
+    if (component === 2) return `องค์ 2 · ${i.title}`
+    if (component === 3) return `องค์ 3 · ข้อ ${i.order ?? i.code} ${String(i.title || '').slice(0, 40)}`.trim()
+    return i.part === 'challenge' ? `องค์ 1 · ประเด็นท้าทาย · ${i.title}` : `องค์ 1 · ${i.code} ${i.title}`
+  }
+  const rows = scoredItemsOf(pa).map((i) => {
+    const component = groupOfItem(pa, i)?.component || 1
+    return { ref: `c${component}:${i.id}`, label: label(i, component), max: maxOfItem(pa, i), yesNo: groupOfItem(pa, i)?.type === 'yes_no', component, order: i.order ?? 0 }
+  })
+  return [1, 2, 3].flatMap((c) => rows.filter((r) => r.component === c).sort((a, b) => (c === 3 ? a.order - b.order : 0))).map(({ component, order, ...r }) => r)
 }
 
 function levelAt(scores, itemRef) {
-  if (itemRef === 'c2') return scores.c2?.level ?? null
   const [part, ...rest] = itemRef.split(':')
   return scores[part]?.[rest.join(':')]?.level ?? null
 }
 function withLevel(scores, itemRef, value) {
   const s = JSON.parse(JSON.stringify(scores))
-  if (itemRef === 'c2') s.c2 = { ...(s.c2 || {}), level: value }
-  else {
-    const [part, ...rest] = itemRef.split(':')
-    const id = rest.join(':')
-    s[part] = { ...(s[part] || {}), [id]: { ...(s[part]?.[id] || {}), level: value } }
-  }
+  const [part, ...rest] = itemRef.split(':')
+  const id = rest.join(':')
+  s[part] = { ...(s[part] || {}), [id]: { ...(s[part]?.[id] || {}), level: value } }
   return s
 }
 
@@ -188,7 +192,8 @@ function validateEdit(db, { assignmentId, itemRef, newValue }) {
   const item = itemsOf(db, pa).find((i) => i.ref === itemRef)
   if (!item) throw new ApiError('VALIDATION', 'เลือกรายการที่จะแก้')
   const v = Number(newValue)
-  if (!Number.isInteger(v) || v < 1 || v > item.max) throw new ApiError('VALIDATION', `ระดับต้องอยู่ระหว่าง 1–${item.max}`)
+  const min = item.yesNo ? 0 : 1
+  if (!Number.isInteger(v) || v < min || v > item.max) throw new ApiError('VALIDATION', item.yesNo ? 'เลือก มี หรือ ไม่มี' : `ระดับต้องอยู่ระหว่าง 1–${item.max}`)
   return { a, ev, pa, item, v }
 }
 

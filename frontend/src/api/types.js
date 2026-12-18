@@ -42,15 +42,27 @@
  * @typedef {Object} Indicator
  * @property {string} id                 `${standing}:${part}:${code}`
  * @property {Standing} standing
- * @property {'workload'|'standard'|'challenge'} part
+ * @property {'workload'|'standard'|'challenge'|'assigned'|'conduct'} part
  * @property {1|2|3|null} area
  * @property {string} code               '1.1'.. / 'method'|'quantitative'|'qualitative'
  * @property {string} title
  * @property {string} description
  * @property {string[]} suggestions
- * @property {4|5} scale
+ * @property {string} [groupId]          หมวดของข้อ (ไม่มีสำหรับภาระงาน) `${standing}:g:${kind}`
+ * @property {number} [weight]           น้ำหนักของข้อในหมวด (> 0)
+ * @property {number} [order]            ลำดับของข้อองค์ 3
  * @property {boolean} evidenceRequired
  * @property {number} usedCount
+ *
+ * @typedef {Object} IndicatorGroup
+ * @property {string} id                 `${standing}:g:${kind}`
+ * @property {Standing} standing
+ * @property {1|2|3} component
+ * @property {'standard'|'challenge'|'assigned'|'conduct'} kind
+ * @property {string} name
+ * @property {'scale4'|'scale5'|'yes_no'} type
+ * @property {number} fullScore          ทุกหมวดของวิทยฐานะรวมกันได้ 100
+ * @property {number} order
  *
  * @typedef {Object} Evidence
  * @property {string} id

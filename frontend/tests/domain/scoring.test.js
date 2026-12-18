@@ -1,5 +1,5 @@
 import { test, expect } from 'vitest'
-import { round2, scoreByShare, scoreC1, scoreC2, scoreC3, componentScores, averageScores } from '@/domain/scoring'
+import { round2, scoreByShare, averageScores } from '@/domain/scoring'
 
 const max15 = Array(15).fill(4)
 
@@ -17,28 +17,6 @@ test('part1 mixed', () => expect(scoreByShare([3, 3, 4, ...Array(12).fill(2)], m
 test('part1 treats null as 0', () => expect(scoreByShare([4, null, ...Array(13).fill(0)], max15, 60)).toBe(4))
 
 test('part1 scales when HR uses 1-5 scale', () => expect(scoreByShare([5, 5], [5, 5], 60)).toBe(60))
-
-test('challenge sum/12*20', () => expect(round2(scoreByShare([3, 3, 4], [4, 4, 4], 20))).toBe(16.67))
-
-test('scoreC1 rounds only the displayed parts and the sum', () => {
-  expect(scoreC1(Array(15).fill(3), max15, [3, 3, 4], [4, 4, 4])).toEqual({ c1Part1: 45, c1Part2: 16.67, c1: 61.67 })
-})
-
-test('c2 level*2', () => {
-  expect(scoreC2(4)).toBe(8)
-  expect(scoreC2(null)).toBe(0)
-})
-
-test('c3 sum/4', () => expect(scoreC3([4, 4, 4, 4, 4, 3, 3, 3, 3, 3])).toBe(8.75))
-
-test('total adds rounded components', () => {
-  const s = componentScores({
-    part1Levels: Array(15).fill(3), part1Max: max15,
-    challengeLevels: [3, 3, 4], challengeMax: [4, 4, 4],
-    c2Level: 4, c3Levels: Array(10).fill(3),
-  })
-  expect(s).toEqual({ c1Part1: 45, c1Part2: 16.67, c1: 61.67, c2: 8, c3: 7.5, total: 77.17 })
-})
 
 test('average of evaluators', () => {
   const a = averageScores([

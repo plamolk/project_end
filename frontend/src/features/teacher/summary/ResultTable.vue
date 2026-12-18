@@ -6,14 +6,26 @@ const props = defineProps({
   self: { type: Object, default: null },
   evaluators: { type: Object, default: null },
 })
-const ROWS = [
-  { key: 'c1Part1', label: 'องค์ 1 ตอนที่ 1 ตัวชี้วัด 15 ข้อ', full: 60, sub: true },
-  { key: 'c1Part2', label: 'องค์ 1 ตอนที่ 2 ประเด็นท้าทาย', full: 20, sub: true },
-  { key: 'c1', label: 'องค์ 1 รวม', full: 80 },
-  { key: 'c2', label: 'องค์ 2 การมีส่วนร่วมในการพัฒนาการศึกษา', full: 10 },
-  { key: 'c3', label: 'องค์ 3 วินัย คุณธรรม จริยธรรม จรรยาบรรณ', full: 10 },
-  { key: 'total', label: 'รวม', full: 100, total: true },
+const ROW_DEFS = [
+  { key: 'c1Part1', label: 'องค์ 1 ตอนที่ 1 ตัวชี้วัดตามมาตรฐาน', kind: 'standard', sub: true },
+  { key: 'c1Part2', label: 'องค์ 1 ตอนที่ 2 ประเด็นท้าทาย', kind: 'challenge', sub: true },
+  { key: 'c1', label: 'องค์ 1 รวม' },
+  { key: 'c2', label: 'องค์ 2 การมีส่วนร่วมในการพัฒนาการศึกษา' },
+  { key: 'c3', label: 'องค์ 3 วินัย คุณธรรม จริยธรรม จรรยาบรรณ' },
+  { key: 'total', label: 'รวม', total: true },
 ]
+// คะแนนเต็มมาจากหมวดใน PA ของรอบนี้ (ตัวเลขตั้งต้น 60/20/10/10 ใช้เมื่อไม่มีข้อมูลหมวด)
+const FALLBACK = { c1Part1: 60, c1Part2: 20, c1: 80, c2: 10, c3: 10, total: 100 }
+const sheet = computed(() => props.self || props.evaluators?.average || null)
+const fullOf = (r) => {
+  if (r.total) return 100
+  if (r.kind) {
+    const g = sheet.value?.groups?.find((x) => x.kind === r.kind)
+    return g ? g.fullScore : FALLBACK[r.key]
+  }
+  return sheet.value?.full?.[r.key] ?? FALLBACK[r.key]
+}
+const ROWS = computed(() => ROW_DEFS.map((r) => ({ ...r, full: fullOf(r) })))
 const evalHead = computed(() => (props.evaluators ? `ผู้ประเมิน (เฉลี่ย ${props.evaluators.count} คน)` : 'ผู้ประเมิน'))
 </script>
 

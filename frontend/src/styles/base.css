@@ -22,9 +22,9 @@ body {
   }
 
   p { margin: 0; }
-}
 
-a { color: var(--info-700); }
+  a { color: var(--info-700); }
+}
 
 :focus-visible {
   outline: 2px solid var(--ink);

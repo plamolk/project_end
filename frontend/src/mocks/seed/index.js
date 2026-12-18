@@ -2,7 +2,8 @@
 import { DEPARTMENTS, LEADERSHIP } from './org'
 import { USERS, DEMO_ACCOUNTS, DEMO_ACCOUNT_LIST } from './users'
 import { ROUNDS } from './rounds'
-import { buildIndicatorSet, C3_ITEMS } from './indicators'
+import { buildIndicatorSet } from './indicators'
+import { buildDefaultGroups } from '@/domain/groups'
 import { buildPa } from './pa'
 import { BANDS, evaluatorScores, selfScores, supervisorsOf, makeEvaluation, makeAssignment } from './salary'
 import { resetIds } from './util'
@@ -21,7 +22,7 @@ const TEACHER_A_2569_2 = [
   { s15: 55, s3: 11, c2: 4, s10: 34 },
   { s15: 51, s3: 11, c2: 4, s10: 33 },
   { s15: 53, s3: 9, c2: 4, s10: 31 },
-] // เฉลี่ย 86.40
+] // เฉลี่ย 85.71 (ประเด็นท้าทายน้ำหนัก 20/10/10)
 const TEACHER_A_2569_1 = [
   { s15: 49, s3: 10, c2: 4, s10: 30 },
   { s15: 48, s3: 9, c2: 4, s10: 29 },
@@ -29,7 +30,7 @@ const TEACHER_A_2569_1 = [
   { s15: 51, s3: 10, c2: 4, s10: 32 },
   { s15: 51, s3: 10, c2: 4, s10: 29 },
   { s15: 51, s3: 10, c2: 4, s10: 31 },
-] // เฉลี่ย 82.10
+] // เฉลี่ย 81.75
 const TEACHER_A_SELF_2569_2 = { s15: 54, s3: 12, c2: 4, s10: 40 } // 92.00
 const TEACHER_A_SELF_2569_1 = { s15: 52, s3: 11, c2: 4, s10: 36 } // 88.33
 
@@ -48,7 +49,7 @@ export function buildSeed() {
   const departments = clone(DEPARTMENTS)
   const leadership = clone(LEADERSHIP)
   const rounds = clone(ROUNDS)
-  const c3Items = clone(C3_ITEMS)
+  const indicatorGroups = STANDING_ORDER.flatMap((st) => buildDefaultGroups(st))
   const indicators = STANDING_ORDER.flatMap((st) => buildIndicatorSet(st))
   const byId = Object.fromEntries(users.map((u) => [u.id, u]))
 
@@ -66,16 +67,16 @@ export function buildSeed() {
     for (const roundId of ['2569-1', '2569-2']) {
       const r2 = roundId === '2569-2'
       const selfProfile = uid === 'u-t01' ? (r2 ? TEACHER_A_SELF_2569_2 : TEACHER_A_SELF_2569_1) : { ...BANDS[CLOSED_BANDS[uid]], s15: Math.min(60, BANDS[CLOSED_BANDS[uid]].s15 + 3) }
-      const evaluation = makeEvaluation(user, roundId, pa, { status: 'completed', submittedAt: r2 ? '2026-09-15T03:00:00Z' : '2026-03-20T03:00:00Z', self: selfScores(pa, c3Items, selfProfile) })
+      const evaluation = makeEvaluation(user, roundId, pa, { status: 'completed', submittedAt: r2 ? '2026-09-15T03:00:00Z' : '2026-03-20T03:00:00Z', self: selfScores(pa, selfProfile) })
       salaryEvaluations.push(evaluation)
       supervisorsOf(user, departments, leadership).forEach((sup, idx) => {
         let profile = uid === 'u-t01' ? (r2 ? TEACHER_A_2569_2 : TEACHER_A_2569_1)[idx] : BANDS[CLOSED_BANDS[uid]]
         if (uid === 'u-t01' && r2 && sup.capacity === 'deputy_academic') {
-          profile = { ...profile, c3: [3, 3, 3, 3, 3, 3, 3, 3, 4, 4] } // c3-1 = 3 ไว้สาธิตการแก้คะแนน
+          profile = { ...profile, c3: [3, 3, 3, 3, 3, 3, 3, 3, 4, 4] } // องค์ 3 ข้อ 1 = 3 ไว้สาธิตการแก้คะแนน
         }
         assignments.push(makeAssignment(evaluation, sup.evaluatorId, sup.capacity, {
           status: 'confirmed',
-          scores: evaluatorScores(pa, c3Items, profile, { comment: uid === 'u-t01' ? CLOSED_COMMENTS[idx] : '' }),
+          scores: evaluatorScores(pa, profile, { comment: uid === 'u-t01' ? CLOSED_COMMENTS[idx] : '' }),
           summaryComment: uid === 'u-t01' ? CLOSED_COMMENTS[idx] : '',
           confirmedAt: r2 ? '2026-10-05T03:00:00Z' : '2026-04-10T03:00:00Z',
         }))
@@ -115,12 +116,12 @@ export function buildSeed() {
 
     const state = openState[user.id]
     const profile = BANDS[CLOSED_BANDS[user.id] || 'very_good']
-    let self = selfScores(pa, c3Items, profile, { limitC1: 0, c2: false, c3: false })
+    let self = selfScores(pa, profile, { limitC1: 0, c2: false, c3: false })
     let status = 'draft'
     let submittedAt = null
-    if (state === 'self_draft') self = selfScores(pa, c3Items, profile, { limitC1: 9, c2: true, c3: false })
+    if (state === 'self_draft') self = selfScores(pa, profile, { limitC1: 9, c2: true, c3: false })
     if (['submitted', 'locked', 'completed'].includes(state)) {
-      self = selfScores(pa, c3Items, { ...profile, s15: Math.min(60, profile.s15 + 2) })
+      self = selfScores(pa, { ...profile, s15: Math.min(60, profile.s15 + 2) })
       status = state
       submittedAt = SUB
     }
@@ -133,8 +134,8 @@ export function buildSeed() {
       if (state === 'completed') aStatus = 'confirmed'
       if (state === 'locked' && user.id === 'u-t03') aStatus = idx < 2 ? 'confirmed' : idx === 2 ? 'draft' : 'pending'
       if (state === 'locked' && user.id === 'u-t07') aStatus = sup.capacity === 'department_head' ? 'draft' : 'pending'
-      if (aStatus === 'confirmed') scores = evaluatorScores(pa, c3Items, profile)
-      if (aStatus === 'draft') scores = evaluatorScores(pa, c3Items, profile, { limitC1: 9 })
+      if (aStatus === 'confirmed') scores = evaluatorScores(pa, profile)
+      if (aStatus === 'draft') scores = evaluatorScores(pa, profile, { limitC1: 9 })
       assignments.push(makeAssignment(evaluation, sup.evaluatorId, sup.capacity, {
         status: aStatus, scores, confirmedAt: aStatus === 'confirmed' ? '2026-12-05T03:00:00Z' : null,
         summaryComment: aStatus === 'confirmed' ? 'ปฏิบัติงานได้ตามระดับที่คาดหวัง' : '',
@@ -154,10 +155,11 @@ export function buildSeed() {
     const evaluation = salaryEvaluations.find((e) => e.userId === userId && e.roundId === roundId)
     return assignments.find((a) => a.evaluationId === evaluation.id && a.capacity === capacity)
   }
+  const ref = (userId, component, part, code) => `c${component}:${byId[userId].standing}:${part}:${code}`
   const scoreEditLogs = [
-    { id: 'log-3', at: '2026-10-08T02:14:00Z', adminId: 'u-admin', evaluationId: 'se-u-t02-2569-2', assignmentId: findAssignment('u-t02', '2569-2', 'department_head').id, itemRef: 'c2', oldValue: 3, newValue: 4, reason: 'ผู้ประเมินเลือกระดับผิด แจ้งแก้เป็นลายลักษณ์อักษร' },
-    { id: 'log-2', at: '2026-10-06T08:40:00Z', adminId: 'u-admin', evaluationId: 'se-u-t11-2569-2', assignmentId: findAssignment('u-t11', '2569-2', 'director').id, itemRef: 'c1:none:standard:2.3', oldValue: 2, newValue: 3, reason: 'ตรวจหลักฐานเพิ่มเติมตามที่ผู้อำนวยการสั่ง' },
-    { id: 'log-1', at: '2026-04-03T03:02:00Z', adminId: 'u-admin', evaluationId: 'se-u-t03-2569-1', assignmentId: findAssignment('u-t03', '2569-1', 'deputy_planning').id, itemRef: 'c3:c3-1', oldValue: 3, newValue: 4, reason: 'แก้ตามมติที่ประชุมคณะกรรมการ' },
+    { id: 'log-3', at: '2026-10-08T02:14:00Z', adminId: 'u-admin', evaluationId: 'se-u-t02-2569-2', assignmentId: findAssignment('u-t02', '2569-2', 'department_head').id, itemRef: ref('u-t02', 2, 'assigned', '1'), oldValue: 3, newValue: 4, reason: 'ผู้ประเมินเลือกระดับผิด แจ้งแก้เป็นลายลักษณ์อักษร' },
+    { id: 'log-2', at: '2026-10-06T08:40:00Z', adminId: 'u-admin', evaluationId: 'se-u-t11-2569-2', assignmentId: findAssignment('u-t11', '2569-2', 'director').id, itemRef: ref('u-t11', 1, 'standard', '2.3'), oldValue: 2, newValue: 3, reason: 'ตรวจหลักฐานเพิ่มเติมตามที่ผู้อำนวยการสั่ง' },
+    { id: 'log-1', at: '2026-04-03T03:02:00Z', adminId: 'u-admin', evaluationId: 'se-u-t03-2569-1', assignmentId: findAssignment('u-t03', '2569-1', 'deputy_planning').id, itemRef: ref('u-t03', 3, 'conduct', '1'), oldValue: 3, newValue: 4, reason: 'แก้ตามมติที่ประชุมคณะกรรมการ' },
   ]
 
   const notifications = [
@@ -187,8 +189,8 @@ export function buildSeed() {
     departments,
     leadership,
     rounds,
+    indicatorGroups,
     indicators,
-    c3Items,
     paAgreements,
     salaryEvaluations,
     assignments,

@@ -1,4 +1,5 @@
 <script setup>
+import { typeOfItem } from '@/domain/groups'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { IconEye } from '@tabler/icons-vue'
@@ -58,8 +59,8 @@ const groups = computed(() => {
     },
     ...[1, 2, 3].map((area) => ({ key: `area${area}`, label: `องค์ 1 · ${AREA_LABELS[area]}`, items: std.filter((i) => i.area === area).map((i) => ({ key: `ind-${i.code}`, label: `${i.code} ${i.title}`, status: st(filled(i)) })) })),
     { key: 'challenge', label: 'องค์ 1 · ประเด็นท้าทาย', items: pa.indicators.filter((i) => i.part === 'challenge').map((i) => ({ key: `challenge-${i.code}`, label: i.title, status: st(filled(i)) })) },
-    { key: 'c2', label: 'องค์ 2', items: [{ key: 'c2', label: COMPONENT_LABELS.c2, status: st((data.value.evaluation.self.c2?.tasks || []).length) }] },
-    { key: 'c3', label: 'องค์ 3', items: data.value.c3Items.map((c) => ({ key: c.id, label: c.isPlaceholder ? `ข้อ ${c.order} · รอรายการจากแบบฟอร์มจริง` : `ข้อ ${c.order} ${c.text}`, status: st(data.value.evaluation.self.c3?.[c.id]?.level) })) },
+    { key: 'c2', label: 'องค์ 2', items: [{ key: 'c2', label: COMPONENT_LABELS.c2, status: st((data.value.evaluation.self.c2Tasks || []).length) }] },
+    { key: 'c3', label: 'องค์ 3', items: data.value.c3Items.map((c) => ({ key: c.id, label: `ข้อ ${c.order} ${c.text}`, status: st(typeof data.value.evaluation.self.c3?.[c.id]?.level === 'number') })) },
   ]
 })
 
@@ -70,13 +71,15 @@ const selected = computed(() => {
   if (!d) return null
   if (['overview', 'workload', 'signed'].includes(k)) return { kind: k }
   const levelsAt = (pick) => d.evaluators.map((e) => ({ ...e, value: pick(e.levels) }))
-  if (k === 'c2') return { kind: 'c2', self: d.evaluation.self.c2, rows: levelsAt((l) => l.c2) }
+  const typeOf = (id) => typeOfItem(d.pa, d.pa.indicators.find((i) => i.id === id))
+  const c2Id = d.c2Item?.id
+  if (k === 'c2') return { kind: 'c2', type: typeOf(c2Id), self: d.evaluation.self.c2?.[c2Id], rows: levelsAt((l) => l.c2?.[c2Id]) }
   const c3Item = d.c3Items.find((c) => c.id === k)
-  if (c3Item) return { kind: 'c3', c3Item, self: d.evaluation.self.c3?.[c3Item.id], rows: levelsAt((l) => l.c3?.[c3Item.id]) }
+  if (c3Item) return { kind: 'c3', type: typeOf(c3Item.id), c3Item, self: d.evaluation.self.c3?.[c3Item.id], rows: levelsAt((l) => l.c3?.[c3Item.id]) }
   const [part, code] = k.startsWith('ind-') ? ['standard', k.slice(4)] : ['challenge', k.replace('challenge-', '')]
   const indicator = d.pa.indicators.find((i) => i.part === part && i.code === code)
   if (!indicator) return null
-  return { kind: 'c1', indicator, entries: d.pa.entries.filter((e) => e.indicatorId === indicator.id), self: d.evaluation.self.c1?.[indicator.id], rows: levelsAt((l) => l.c1?.[indicator.id]) }
+  return { kind: 'c1', type: typeOf(indicator.id), indicator, entries: d.pa.entries.filter((e) => e.indicatorId === indicator.id), self: d.evaluation.self.c1?.[indicator.id], rows: levelsAt((l) => l.c1?.[indicator.id]) }
 })
 
 /** ข้อที่ไม่มีอยู่จริงกลับข้อแรก (เหมือนหน้าอื่น) */
@@ -156,11 +159,11 @@ const breadcrumb = computed(() => [{ label: 'รอบประเมินแ�
           :indicator="selected.indicator"
           :entries="selected.entries"
           :challenge="data.pa.challenge"
-          :c2-self="data.evaluation.self.c2"
+          :c2-self="{ tasks: data.evaluation.self.c2Tasks || [] }"
           :c3-item="selected.c3Item"
           :c3-self="selected.self"
         >
-          <CaseLevels :self="selected.self" :rows="selected.rows" />
+          <CaseLevels :self="selected.self" :rows="selected.rows" :type="selected.type" />
         </ScoreItem>
       </template>
     </MasterDetail>

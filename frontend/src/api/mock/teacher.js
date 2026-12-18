@@ -5,6 +5,7 @@ import { ApiError } from '../errors'
 import { paProgress } from '@/domain/pa-progress'
 import { gradeOf } from '@/domain/grade'
 import { finalScoresOf, ratedCount, scoresOf } from './scores'
+import { c3ItemsOf, assignedItemOf } from '@/domain/groups'
 import { pushNotification } from './notifications'
 import { formatThaiDate } from '@/utils/format'
 import { isPaTextLocked, isPastDeadline, hasEvaluationStarted } from '@/domain/status'
@@ -193,7 +194,8 @@ export const getSalary = withLatency((userId, roundId) => {
     round: { ...round, label: roundLabel(round) },
     evaluation: paReady ? evaluation : null,
     pa: paReady ? pa : null,
-    c3Items: db.all('c3Items').sort((a, b) => a.order - b.order),
+    c3Items: pa ? c3ItemsOf(pa) : [],
+    c2Item: pa ? assignedItemOf(pa) : null,
     levelDescriptions: { 4: [...LEVEL_DESCRIPTIONS_4], 5: [...LEVEL_DESCRIPTIONS_C2] },
     editable: paReady && !lockReason,
     lockReason,
@@ -226,7 +228,7 @@ export const submitSalary = withLatency((evaluationId) => {
   if (ctx.evaluation.status === 'submitted') return ctx.evaluation
   assertEditable(ctx)
   const rated = ratedCount(ctx.pa, ctx.evaluation.self)
-  const missing = { c1: rated.c1Total - rated.c1, c2: !rated.c2, c3: rated.c3Total - rated.c3 }
+  const missing = { c1: rated.c1Total - rated.c1, c2: rated.c2Total - rated.c2, c3: rated.c3Total - rated.c3 }
   if (missing.c1 || missing.c2 || missing.c3) throw new ApiError('VALIDATION', 'ยังประเมินตนเองไม่ครบ', { missing })
   const saved = db.update('salaryEvaluations', evaluationId, { status: 'submitted', submittedAt: new Date().toISOString() })
   for (const a of ctx.assignments) pushNotification(a.evaluatorId, `มีครูส่งแบบประเมินเลื่อนขั้นรอบ ${roundLabel(ctx.round)} รอให้คะแนน`, '/evaluate')
@@ -245,9 +247,9 @@ function shareFor(db, userId, roundId) {
 }
 
 function itemCommentsOf(db, pa, assignments) {
-  const c3Items = db.all('c3Items')
+  const c3Items = c3ItemsOf(pa)
   const labelOf = (part, id) => {
-    if (part === 'c2') return 'องค์ 2 การมีส่วนร่วมในการพัฒนาการศึกษา'
+    if (part === 'c2') return `องค์ 2 ${pa.indicators.find((i) => i.id === id)?.title || ''}`.trim()
     if (part === 'c3') return `องค์ 3 ข้อ ${c3Items.find((c) => c.id === id)?.order ?? ''}`
     const ind = pa.indicators.find((i) => i.id === id)
     if (!ind) return ''
@@ -261,7 +263,7 @@ function itemCommentsOf(db, pa, assignments) {
       if (text) out.push({ evaluatorIndex: i + 1, evaluatorName: db.get('users', a.evaluatorId)?.name || '', capacity: a.capacity, itemLabel: labelOf(part, id), text, sort: order(part, id) })
     }
     for (const [id, v] of Object.entries(a.scores?.c1 || {})) push('c1', id, v)
-    push('c2', null, a.scores?.c2)
+    for (const [id, v] of Object.entries(a.scores?.c2 || {})) push('c2', id, v)
     for (const [id, v] of Object.entries(a.scores?.c3 || {})) push('c3', id, v)
   })
   return out.sort((x, y) => x.sort - y.sort || x.evaluatorIndex - y.evaluatorIndex).map(({ sort, ...c }) => c)
@@ -346,6 +348,6 @@ export const getDocuments = withLatency((userId, { roundId, fiscalYear } = {}) =
     pa,
     signerName,
     round: round ? { id: round.id, label: roundLabel(round), fiscalYear: round.fiscalYear, number: round.number } : null,
-    self: pa.status === 'submitted' && evaluation ? { evaluation, c3Items: db.all('c3Items').sort((a, b) => a.order - b.order) } : null,
+    self: pa.status === 'submitted' && evaluation ? { evaluation, c3Items: c3ItemsOf(pa) } : null,
   }
 })

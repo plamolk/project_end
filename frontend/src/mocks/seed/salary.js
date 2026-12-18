@@ -12,9 +12,11 @@ export const BANDS = {
 
 const standardIds = (pa) => pa.indicators.filter((i) => i.part === 'standard').map((i) => i.id)
 const challengeIds = (pa) => pa.indicators.filter((i) => i.part === 'challenge').map((i) => i.id)
+const assignedIds = (pa) => pa.indicators.filter((i) => i.part === 'assigned').map((i) => i.id)
+const conductIds = (pa) => pa.indicators.filter((i) => i.part === 'conduct').sort((a, b) => a.order - b.order).map((i) => i.id)
 
 /** คะแนนของผู้ประเมินจากโปรไฟล์ · limitC1 = ให้คะแนนแค่ n ข้อแรก (ร่าง) */
-export function evaluatorScores(pa, c3Items, profile, { limitC1 = null, comment = '' } = {}) {
+export function evaluatorScores(pa, profile, { limitC1 = null, comment = '' } = {}) {
   const p1 = levelsFromSum(profile.s15, 15)
   const ch = levelsFromSum(profile.s3, 3)
   const c3 = profile.c3 || levelsFromSum(profile.s10, 10)
@@ -27,13 +29,13 @@ export function evaluatorScores(pa, c3Items, profile, { limitC1 = null, comment 
   const partial = limitC1 !== null
   return {
     c1,
-    c2: { level: partial ? null : profile.c2, comment: '' },
-    c3: Object.fromEntries(c3Items.map((c, i) => [c.id, { level: partial ? null : c3[i], comment: '' }])),
+    c2: Object.fromEntries(assignedIds(pa).map((id) => [id, { level: partial ? null : profile.c2, comment: '' }])),
+    c3: Object.fromEntries(conductIds(pa).map((id, i) => [id, { level: partial ? null : c3[i], comment: '' }])),
   }
 }
 
 /** คะแนนประเมินตนเองจากโปรไฟล์ · limitC1 = ประเมินแค่ n ข้อแรก */
-export function selfScores(pa, c3Items, profile, { limitC1 = null, c2 = true, c3 = true } = {}) {
+export function selfScores(pa, profile, { limitC1 = null, c2 = true, c3 = true } = {}) {
   const p1 = levelsFromSum(profile.s15, 15)
   const ch = levelsFromSum(profile.s3, 3)
   const c3Levels = levelsFromSum(profile.s10, 10)
@@ -46,14 +48,12 @@ export function selfScores(pa, c3Items, profile, { limitC1 = null, c2 = true, c3
   })
   return {
     c1,
-    c2: {
-      level: c2 ? profile.c2 : null,
-      tasks: c2
-        ? [{ id: nextId('c2'), title: 'จัดทำรายงานข้อมูลนักศึกษาประจำภาคเรียน', orderRef: 'คำสั่งวิทยาลัยที่ [ตัวอย่าง]/2569', result: 'จัดทำรายงานข้อมูลนักศึกษาประจำภาคเรียนครบทุกแผนก ส่งตามกำหนด', evidence: [] }]
-        : [],
-    },
+    c2: Object.fromEntries(assignedIds(pa).map((id) => [id, { level: c2 ? profile.c2 : null }])),
+    c2Tasks: c2
+      ? [{ id: nextId('c2'), title: 'จัดทำรายงานข้อมูลนักศึกษาประจำภาคเรียน', orderRef: 'คำสั่งวิทยาลัยที่ [ตัวอย่าง]/2569', result: 'จัดทำรายงานข้อมูลนักศึกษาประจำภาคเรียนครบทุกแผนก ส่งตามกำหนด', evidence: [] }]
+      : [],
     c3: Object.fromEntries(
-      c3Items.map((c, i) => [c.id, c3
+      conductIds(pa).map((id, i) => [id, c3
         ? { level: c3Levels[i], description: i === 0 ? 'ร่วมกิจกรรมวันสำคัญของชาติและศาสนาที่วิทยาลัยจัด' : 'ปฏิบัติตามระเบียบและแนวทางของวิทยาลัย', evidence: [] }
         : { level: null, description: '', evidence: [] }]),
     ),
@@ -79,7 +79,7 @@ export function makeAssignment(evaluation, evaluatorId, capacity, { status = 'pe
     evaluatorId,
     capacity,
     status,
-    scores: scores || { c1: {}, c2: { level: null, comment: '' }, c3: {} },
+    scores: scores || { c1: {}, c2: {}, c3: {} },
     summaryComment,
     signatureUrl: '',
     confirmedAt,

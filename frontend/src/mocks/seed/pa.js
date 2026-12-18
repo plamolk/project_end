@@ -1,5 +1,6 @@
 // PA1 สมมติ · ข้อความที่ครูกรอกเป็นตัวอย่างสมมติทั้งหมด
 import { buildIndicatorSet } from './indicators'
+import { buildDefaultGroups } from '@/domain/groups'
 import { semestersOf } from './rounds'
 import { ev, nextId } from './util'
 
@@ -89,6 +90,7 @@ export function buildPa(o) {
     userId: o.userId,
     fiscalYear: o.fiscalYear,
     standing: o.standing,
+    groups: buildDefaultGroups(o.standing),
     indicators,
     teachingType: 'vocational',
     status: o.status ?? 'draft',

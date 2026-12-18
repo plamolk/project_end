@@ -6,12 +6,12 @@ import api from '@/api'
 
 beforeEach(() => mockMatchMedia({ '(min-width: 1024px)': true }))
 
-test('teacher-a 2569-2: totals 92.00 · 86.40 · 100, grade ดีมาก, comment from evaluator 2', async () => {
+test('teacher-a 2569-2: totals 92.00 · 85.71 · 100, grade ดีมาก, comment from evaluator 2', async () => {
   const { wrapper } = await mountPage({ route: '/me/summary?round=2569-2', accountKey: 'teacher-a' })
   await flushPromises()
   const total = wrapper.find('[data-test=row-total]').text()
   expect(total).toContain('92.00')
-  expect(total).toContain('86.40')
+  expect(total).toContain('85.71')
   expect(total).toContain('100')
   expect(wrapper.find('[data-test=final-grade]').text()).toContain('ดีมาก')
   expect(wrapper.text()).toContain('ผู้ประเมิน (เฉลี่ย 6 คน)')
@@ -24,7 +24,7 @@ test('teacher-a 2569-2: totals 92.00 · 86.40 · 100, grade ดีมาก, com
 test('without ?round the latest round with results is shown', async () => {
   const { wrapper } = await mountPage({ route: '/me/summary', accountKey: 'teacher-a' })
   await flushPromises()
-  expect(wrapper.find('[data-test=row-total]').text()).toContain('86.40')
+  expect(wrapper.find('[data-test=row-total]').text()).toContain('85.71')
 })
 
 test('round still being evaluated hides the evaluator average', async () => {
@@ -67,7 +67,7 @@ test('public share data never includes ID card or salary fields', async () => {
   expect(res.status).toBe('ok')
   const json = JSON.stringify(res.data)
   expect(json).not.toMatch(/citizen|idCard|salary|email|phone/i)
-  expect(res.data.scores.total).toBe(86.4)
+  expect(res.data.scores.total).toBe(85.71)
 })
 
 test('summary page offers PA1 and self-assessment documents', async () => {

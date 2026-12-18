@@ -14,7 +14,8 @@ import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import SkeletonBlock from '@/components/SkeletonBlock.vue'
 import ErrorState from '@/components/ErrorState.vue'
 import IndicatorDrawer from './indicators/IndicatorDrawer.vue'
-import C23Tab from './indicators/C23Tab.vue'
+import GroupsCard from './indicators/GroupsCard.vue'
+import GroupsDialog from './indicators/GroupsDialog.vue'
 
 const auth = useAuthStore()
 const route = useRoute()
@@ -22,7 +23,7 @@ const router = useRouter()
 const toast = useToast()
 const readonly = computed(() => auth.isReadOnly(route))
 
-const tab = computed(() => ([...STANDING_ORDER, 'c23'].includes(route.query.tab) ? route.query.tab : 'none'))
+const tab = computed(() => (STANDING_ORDER.includes(route.query.tab) ? route.query.tab : 'none'))
 const counts = ref({})
 const list = ref([])
 const state = ref('loading')
@@ -33,12 +34,18 @@ const saving = ref(false)
 const copyOpen = ref(false)
 const copySource = ref('')
 const copyError = ref('')
+const groups = ref([])
+const groupsOpen = ref(false)
+const groupsError = ref('')
+const groupsSaving = ref(false)
 
 async function load() {
   state.value = 'loading'
   try {
     counts.value = await api.hr.indicatorCounts()
-    list.value = tab.value === 'c23' ? [] : await api.hr.listIndicators(tab.value)
+    const [items, gs] = await Promise.all([api.hr.listIndicators(tab.value), api.hr.listGroups(tab.value)])
+    list.value = items
+    groups.value = gs
     state.value = 'ready'
   } catch {
     state.value = 'error'
@@ -47,13 +54,20 @@ async function load() {
 onMounted(load)
 watch(tab, load)
 
-const PART_LABELS = { workload: 'ภาระงาน', challenge: 'ประเด็นท้าทาย' }
-const rows = computed(() => list.value.map((i) => ({ ...i, section: i.part === 'standard' ? AREA_LABELS[i.area] : PART_LABELS[i.part] })))
+const PART_LABELS = { workload: 'ภาระงาน (ไม่นับคะแนน)', challenge: 'ประเด็นท้าทาย', assigned: 'งานที่ได้รับมอบหมาย', conduct: 'วินัย คุณธรรม' }
+const groupName = (id) => groups.value.find((g) => g.id === id)?.name || '—'
+const rows = computed(() => list.value.map((i) => ({
+  ...i,
+  section: i.part === 'standard' ? AREA_LABELS[i.area] : PART_LABELS[i.part],
+  group: i.groupId ? groupName(i.groupId) : 'ไม่นับคะแนน',
+  weightText: i.groupId ? String(i.weight) : '—',
+})))
 const columns = computed(() => [
   { key: 'section', label: 'ส่วน / ด้าน' },
   { key: 'code', label: 'ข้อ' },
   { key: 'title', label: 'ชื่อ', primary: true },
-  { key: 'scale', label: 'สเกล' },
+  { key: 'group', label: 'หมวด' },
+  { key: 'weightText', label: 'น้ำหนัก', align: 'right' },
   { key: 'usedCount', label: 'ใช้แล้ว', align: 'right' },
   ...(readonly.value ? [] : [{ key: 'edit', label: 'แก้ไข' }]),
 ])
@@ -65,7 +79,7 @@ function edit(row) {
   drawerOpen.value = true
 }
 function addNew() {
-  editing.value = { standing: tab.value, part: 'standard', area: 1, code: '', title: '', description: '', suggestions: [], scale: 4, evidenceRequired: false, usedCount: 0 }
+  editing.value = { standing: tab.value, part: 'standard', area: 1, code: '', title: '', description: '', suggestions: [], weight: 1, evidenceRequired: false, usedCount: 0 }
   drawerError.value = ''
   drawerOpen.value = true
 }
@@ -109,55 +123,70 @@ async function doCopy() {
     copyError.value = e.message
   }
 }
+function openGroups() {
+  groupsError.value = ''
+  groupsOpen.value = true
+}
+async function saveGroups(list) {
+  groupsSaving.value = true
+  groupsError.value = ''
+  try {
+    await api.hr.saveGroups(tab.value, list)
+    groupsOpen.value = false
+    toast.add({ severity: 'success', summary: 'บันทึกหมวดคะแนนแล้ว', detail: 'มีผลกับ PA1 ที่เริ่มหลังจากนี้', life: 3000 })
+    await load()
+  } catch (e) {
+    groupsError.value = e.message
+  } finally {
+    groupsSaving.value = false
+  }
+}
 const setTab = (t) => router.replace({ query: { tab: t } })
 </script>
 
 <template>
   <div>
-    <PageHeader title="คลังตัวชี้วัดตามวิทยฐานะ" subtitle="ชุดตัวชี้วัดของ PA1 และรายการองค์ 2–3 ของแบบประเมินเลื่อนขั้น" />
+    <PageHeader title="คลังตัวชี้วัดตามวิทยฐานะ" subtitle="หมวดคะแนน น้ำหนัก และรายการประเมินขององค์ 1–3 แยกตามวิทยฐานะ" />
     <ReadOnlyBanner v-if="readonly" message="แอดมินดูได้อย่างเดียว · งานบุคลากรเป็นผู้แก้" />
 
     <nav class="tabs mb-5" aria-label="วิทยฐานะ">
       <button v-for="s in STANDING_ORDER" :key="s" type="button" :data-test="`tab-${s}`" class="tab" :class="{ on: tab === s }" :aria-current="tab === s ? 'page' : undefined" @click="setTab(s)">
         {{ STANDING_SHORT[s] }} <span class="num count">{{ counts[s] ?? '–' }}</span>
       </button>
-      <button type="button" data-test="tab-c23" class="tab" :class="{ on: tab === 'c23' }" :aria-current="tab === 'c23' ? 'page' : undefined" @click="setTab('c23')">รายการองค์ 2–3</button>
     </nav>
 
-    <C23Tab v-if="tab === 'c23'" :readonly="readonly" />
-    <template v-else>
-      <SkeletonBlock v-if="state === 'loading'" :lines="6" />
-      <ErrorState v-else-if="state === 'error'" @retry="load" />
-      <div v-else-if="!list.length" class="card p-8 text-center">
-        <IconListDetails :size="36" class="mx-auto text-3" aria-hidden="true" />
-        <p class="text-lg font-semibold mt-3">ยังไม่มีชุดตัวชี้วัดของวิทยฐานะนี้</p>
-        <p class="text-sm text-2 mt-1">{{ STANDING_LABELS[tab] }} · คัดลอกจากวิทยฐานะอื่นแล้วแก้ หรือเพิ่มทีละข้อ</p>
-        <div v-if="!readonly" class="flex flex-wrap justify-center gap-2 mt-5">
-          <Button data-test="copy-set" label="คัดลอกชุดจากวิทยฐานะอื่น" @click="startCopy"><template #icon><IconCopy :size="18" aria-hidden="true" /></template></Button>
-          <Button label="เพิ่มตัวชี้วัด" severity="secondary" outlined @click="addNew"><template #icon><IconPlus :size="18" aria-hidden="true" /></template></Button>
-        </div>
+    <SkeletonBlock v-if="state === 'loading'" :lines="6" />
+    <ErrorState v-else-if="state === 'error'" @retry="load" />
+    <div v-else-if="!list.length" class="card p-8 text-center">
+      <IconListDetails :size="36" class="mx-auto text-3" aria-hidden="true" />
+      <p class="text-lg font-semibold mt-3">ยังไม่มีชุดตัวชี้วัดของวิทยฐานะนี้</p>
+      <p class="text-sm text-2 mt-1">{{ STANDING_LABELS[tab] }} · คัดลอกจากวิทยฐานะอื่นแล้วแก้ หรือเพิ่มทีละข้อ</p>
+      <div v-if="!readonly" class="flex flex-wrap justify-center gap-2 mt-5">
+        <Button data-test="copy-set" label="คัดลอกชุดจากวิทยฐานะอื่น" @click="startCopy"><template #icon><IconCopy :size="18" aria-hidden="true" /></template></Button>
+        <Button label="เพิ่มตัวชี้วัด" severity="secondary" outlined @click="addNew"><template #icon><IconPlus :size="18" aria-hidden="true" /></template></Button>
       </div>
-      <template v-else>
-        <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
-          <p class="text-sm text-2">{{ STANDING_LABELS[tab] }} · {{ list.length }} รายการ (ภาระงาน 4 + ตัวชี้วัด 15 + ประเด็นท้าทาย 3 ตามชุดตั้งต้น)</p>
-          <Button v-if="!readonly" label="เพิ่มตัวชี้วัด" severity="secondary" outlined @click="addNew"><template #icon><IconPlus :size="18" aria-hidden="true" /></template></Button>
-        </div>
-        <div data-test="indicator-table">
-          <ResponsiveTable :columns="columns" :rows="rows" caption="ตัวชี้วัดของวิทยฐานะที่เลือก">
-            <template #cell-scale="{ row }">1–{{ row.scale }}</template>
-            <template #cell-usedCount="{ row }">{{ row.usedCount }} คน</template>
-            <template #cell-title="{ row }">
-              <span>{{ row.title }}</span>
-              <span v-if="row.evidenceRequired" class="block text-xs" style="color: var(--warning-700)">ต้องมีหลักฐานก่อนส่ง</span>
-            </template>
-            <template #cell-edit="{ row }">
-              <button type="button" data-test="edit-indicator" class="sbtn" :aria-label="`แก้ไขข้อ ${row.code}`" @click="edit(row)"><IconPencil :size="16" aria-hidden="true" />แก้ไข</button>
-            </template>
-          </ResponsiveTable>
-        </div>
-      </template>
+    </div>
+    <template v-else>
+      <GroupsCard :groups="groups" :readonly="readonly" @edit="openGroups" />
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+        <p class="text-sm text-2">{{ STANDING_LABELS[tab] }} · {{ list.length }} รายการ</p>
+        <Button v-if="!readonly" label="เพิ่มตัวชี้วัด" severity="secondary" outlined @click="addNew"><template #icon><IconPlus :size="18" aria-hidden="true" /></template></Button>
+      </div>
+      <div data-test="indicator-table">
+        <ResponsiveTable :columns="columns" :rows="rows" caption="ตัวชี้วัดของวิทยฐานะที่เลือก">
+          <template #cell-usedCount="{ row }">{{ row.usedCount }} คน</template>
+          <template #cell-title="{ row }">
+            <span>{{ row.title }}</span>
+            <span v-if="row.evidenceRequired" class="block text-xs" style="color: var(--warning-700)">ต้องมีหลักฐานก่อนส่ง</span>
+          </template>
+          <template #cell-edit="{ row }">
+            <button type="button" data-test="edit-indicator" class="sbtn" :aria-label="`แก้ไขข้อ ${row.code}`" @click="edit(row)"><IconPencil :size="16" aria-hidden="true" />แก้ไข</button>
+          </template>
+        </ResponsiveTable>
+      </div>
     </template>
 
+    <GroupsDialog v-if="!readonly" v-model:visible="groupsOpen" :groups="groups" :error="groupsError" :pending="groupsSaving" @save="saveGroups" />
     <IndicatorDrawer v-if="!readonly" v-model:visible="drawerOpen" :indicator="editing" :error="drawerError" :pending="saving" @save="save" @delete="remove" />
     <Dialog v-model:visible="copyOpen" modal header="คัดลอกชุดตัวชี้วัด" :style="{ width: 'min(440px, 95vw)' }">
       <div class="flex flex-col gap-3">
@@ -166,7 +195,7 @@ const setTab = (t) => router.replace({ query: { tab: t } })
             <option v-for="s in sources" :key="s" :value="s">{{ STANDING_LABELS[s] }} ({{ counts[s] }} รายการ)</option>
           </select>
         </label>
-        <p class="text-sm text-2">ไปยัง {{ STANDING_LABELS[tab] }} · แก้ข้อความและสเกลได้หลังคัดลอก</p>
+        <p class="text-sm text-2">ไปยัง {{ STANDING_LABELS[tab] }} · คัดลอกหมวดคะแนนไปด้วย · แก้ได้หลังคัดลอก</p>
         <p v-if="copyError" class="text-sm" style="color: var(--brand-700)" role="alert">{{ copyError }}</p>
         <div class="flex justify-end gap-2"><Button label="ยกเลิก" text severity="secondary" @click="copyOpen = false" /><Button data-test="copy-confirm" label="คัดลอก" :disabled="!copySource" @click="doCopy" /></div>
       </div>

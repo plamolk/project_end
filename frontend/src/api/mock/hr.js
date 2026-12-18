@@ -6,7 +6,8 @@ import { pushNotification } from './notifications'
 import { audit } from './admin'
 import { supervisorsOf } from '@/mocks/seed/salary'
 import { paProgress } from '@/domain/pa-progress'
-import { ratedCount, withAllC3, scoresOf } from '@/domain/score-sheet'
+import { ratedCount, withAllItems, scoresOf } from '@/domain/score-sheet'
+import { c3ItemsOf, assignedItemOf, scoredItemsOf, groupOfItem, groupsProblem, GROUP_TYPE_LABELS } from '@/domain/groups'
 import { finalScoresOf } from './scores'
 import { GRADES, gradeOf } from '@/domain/grade'
 import { STANDING_SHORT } from '@/constants/labels'
@@ -24,14 +25,13 @@ export const getRoundsOverview = withLatency(() => {
   const openRound = rounds.find((r) => r.status === 'open') || null
   const empty = { teachers: 0, paComplete: 0, salarySubmitted: 0, evaluatorsComplete: 0, confirmedAll: 0 }
   if (!openRound) return { openRound: null, rounds, daysLeft: null, counts: empty, rows: [] }
-  const c3Items = db.all('c3Items')
   const evaluations = db.find('salaryEvaluations', (e) => e.roundId === openRound.id)
   const rows = evaluations.map((ev) => {
     const teacher = db.get('users', ev.userId)
     const dept = teacher.departmentId ? db.get('departments', teacher.departmentId) : null
     const pa = db.get('paAgreements', ev.paId)
     const p = paProgress(pa)
-    const self = ratedCount(pa, withAllC3(ev.self, c3Items))
+    const self = ratedCount(pa, ev.self)
     const assignments = db.find('assignments', (a) => a.evaluationId === ev.id)
     return {
       evaluationId: ev.id,
@@ -70,20 +70,24 @@ function roundDates(fiscalYear, number) {
 function blankPa(db, user, fiscalYear) {
   // ชุดตัวชี้วัดเป็นสำเนา ณ วันเริ่ม (ค่าตั้งต้น D16)
   const indicators = db.find('indicators', (i) => i.standing === user.standing)
+  const groups = db.find('indicatorGroups', (g) => g.standing === user.standing)
   return {
-    id: `pa-${user.id}-${fiscalYear}`, userId: user.id, fiscalYear, standing: user.standing, indicators, teachingType: 'vocational',
+    id: `pa-${user.id}-${fiscalYear}`, userId: user.id, fiscalYear, standing: user.standing, groups, indicators, teachingType: 'vocational',
     status: 'draft', submittedAt: null, workload: [], workloadEvidence: {}, entries: [],
     challenge: { title: '', problem: '', method: '', expectedQuantitative: '', expectedQualitative: '', actualResult: '', evidence: [] },
     signedFiles: [],
   }
 }
 
-function blankSelf(pa, c3Items) {
-  return {
-    c1: Object.fromEntries(pa.indicators.filter((i) => i.part !== 'workload').map((i) => [i.id, { level: null, note: '' }])),
-    c2: { level: null, tasks: [] },
-    c3: Object.fromEntries(c3Items.map((c) => [c.id, { level: null, description: '', evidence: [] }])),
+const BLANK_ENTRY = { c1: () => ({ level: null, note: '' }), c2: () => ({ level: null }), c3: () => ({ level: null, description: '', evidence: [] }) }
+
+function blankSelf(pa) {
+  const self = { c1: {}, c2: {}, c2Tasks: [], c3: {} }
+  for (const item of scoredItemsOf(pa)) {
+    const key = `c${groupOfItem(pa, item)?.component || 1}`
+    self[key][item.id] = BLANK_ENTRY[key]()
   }
+  return self
 }
 
 /** เปิดรอบใหม่ · จับรายชื่อผู้บังคับบัญชา ณ วันเปิดรอบ */
@@ -101,15 +105,14 @@ export const openRound = withLatency(({ fiscalYear, number, teacherDeadline, eva
   const round = db.insert('rounds', { id, fiscalYear: fy, number: n, ...roundDates(fy, n), teacherDeadline, evaluatorDeadline, status: 'open', standings: [...standings] })
   const departments = db.all('departments')
   const leadership = db.all('leadership')
-  const c3Items = db.all('c3Items')
   const teachers = db.all('users').filter((u) => u.roles.includes('teacher') && u.status !== 'disabled' && standings.includes(u.standing))
   for (const user of teachers) {
     let pa = db.get('paAgreements', `pa-${user.id}-${fy}`)
     if (!pa) pa = db.insert('paAgreements', blankPa(db, user, fy))
-    const evaluation = db.insert('salaryEvaluations', { id: `se-${user.id}-${id}`, userId: user.id, roundId: id, paId: pa.id, status: 'draft', submittedAt: null, self: blankSelf(pa, c3Items) })
+    const evaluation = db.insert('salaryEvaluations', { id: `se-${user.id}-${id}`, userId: user.id, roundId: id, paId: pa.id, status: 'draft', submittedAt: null, self: blankSelf(pa) })
     for (const sup of supervisorsOf(user, departments, leadership)) {
       if (sup.evaluatorId === user.id) continue
-      db.insert('assignments', { id: `as-${evaluation.id}-${sup.evaluatorId}`, evaluationId: evaluation.id, evaluatorId: sup.evaluatorId, capacity: sup.capacity, status: 'pending', scores: { c1: {}, c2: { level: null, comment: '' }, c3: {} }, summaryComment: '', signatureUrl: '', confirmedAt: null })
+      db.insert('assignments', { id: `as-${evaluation.id}-${sup.evaluatorId}`, evaluationId: evaluation.id, evaluatorId: sup.evaluatorId, capacity: sup.capacity, status: 'pending', scores: { c1: {}, c2: {}, c3: {} }, summaryComment: '', signatureUrl: '', confirmedAt: null })
     }
     pushNotification(user.id, `เปิดรอบประเมิน ${roundLabel(round)} แล้ว ครูปิดรับ ${teacherDeadline}`, '/me/rounds')
   }
@@ -160,7 +163,7 @@ export const addEvaluator = withLatency((evaluationId, userId) => {
   audit(db, 'assignment.add', `เพิ่ม${user.name}เป็นผู้ประเมินของ${db.get('users', ev.userId)?.name || ''}`, 'u-hr')
   return db.insert('assignments', {
     id: `as-${evaluationId}-${userId}`, evaluationId, evaluatorId: userId, capacity: user.type === 'external' ? 'external' : 'added',
-    status: 'pending', scores: { c1: {}, c2: { level: null, comment: '' }, c3: {} }, summaryComment: '', signatureUrl: '', confirmedAt: null,
+    status: 'pending', scores: { c1: {}, c2: {}, c3: {} }, summaryComment: '', signatureUrl: '', confirmedAt: null,
   })
 })
 
@@ -233,10 +236,10 @@ export const getSummary = withLatency((roundId, departmentId) => {
 })
 
 // ---------- คลังตัวชี้วัด (มีผลกับ PA1 ที่เริ่มหลังจากนี้เท่านั้น: PA1 เก็บสำเนาไว้เอง D16) ----------
-const PART_ORDER = { workload: 0, standard: 1, challenge: 2 }
+const PART_ORDER = { workload: 0, standard: 1, challenge: 2, assigned: 3, conduct: 4 }
 const codeKey = (c) => String(c).split('.').map((n) => String(n).padStart(3, '0')).join('.')
-const sortIndicators = (list) => list.sort((a, b) => PART_ORDER[a.part] - PART_ORDER[b.part] || codeKey(a.code).localeCompare(codeKey(b.code)))
-const IND_FIELDS = ['title', 'description', 'suggestions', 'scale', 'evidenceRequired', 'area', 'code']
+const sortIndicators = (list) => list.sort((a, b) => PART_ORDER[a.part] - PART_ORDER[b.part] || (a.order ?? 0) - (b.order ?? 0) || codeKey(a.code).localeCompare(codeKey(b.code)))
+const IND_FIELDS = ['title', 'description', 'suggestions', 'evidenceRequired', 'area', 'code', 'weight']
 
 export const listIndicators = withLatency((standing) => sortIndicators(getMockDb().find('indicators', (i) => i.standing === standing)))
 
@@ -249,12 +252,15 @@ export const saveIndicator = withLatency((indicator) => {
   const db = getMockDb()
   const title = String(indicator.title || '').trim()
   if (!title) throw new ApiError('VALIDATION', 'กรอกชื่อตัวชี้วัด')
-  if (![4, 5].includes(Number(indicator.scale))) throw new ApiError('VALIDATION', 'สเกลต้องเป็น 1–4 หรือ 1–5')
   if (!String(indicator.code || '').trim()) throw new ApiError('VALIDATION', 'กรอกเลขข้อ')
+  const scored = indicator.part !== 'workload'
+  const weight = indicator.weight === '' || indicator.weight === null || indicator.weight === undefined ? NaN : Number(indicator.weight)
+  if (scored && !(Number.isFinite(weight) && weight > 0)) throw new ApiError('VALIDATION', 'น้ำหนักต้องมากกว่า 0')
   const clean = Object.fromEntries(IND_FIELDS.filter((k) => k in indicator).map((k) => [k, indicator[k]]))
   clean.title = title
-  clean.scale = Number(indicator.scale)
   clean.suggestions = (indicator.suggestions || []).map((s) => String(s).trim()).filter(Boolean)
+  if (scored) clean.weight = weight
+  else delete clean.weight
   if (indicator.id && db.get('indicators', indicator.id)) {
     const current = db.get('indicators', indicator.id)
     if (current.usedCount > 0 && clean.code !== undefined && clean.code !== current.code) throw new ApiError('CONFLICT', 'ตัวชี้วัดนี้ถูกใช้แล้ว เปลี่ยนเลขข้อไม่ได้')
@@ -264,7 +270,8 @@ export const saveIndicator = withLatency((indicator) => {
   }
   const id = `${indicator.standing}:${indicator.part}:${clean.code}`
   if (db.get('indicators', id)) throw new ApiError('CONFLICT', `มีข้อ ${clean.code} ในส่วนนี้อยู่แล้ว`)
-  const saved = db.insert('indicators', { id, standing: indicator.standing, part: indicator.part, area: indicator.part === 'standard' ? Number(clean.area) || 1 : null, description: '', evidenceRequired: false, usedCount: 0, ...clean })
+  const groupId = indicator.part === 'workload' ? undefined : `${indicator.standing}:g:${indicator.part}`
+  const saved = db.insert('indicators', { id, standing: indicator.standing, part: indicator.part, area: indicator.part === 'standard' ? Number(clean.area) || 1 : null, description: '', evidenceRequired: false, usedCount: 0, ...(groupId ? { groupId } : {}), ...clean })
   audit(db, 'indicator.create', `เพิ่มตัวชี้วัด ${STANDING_SHORT[saved.standing] || saved.standing} ข้อ ${saved.code} ${saved.title}`, 'u-hr')
   return saved
 })
@@ -285,24 +292,48 @@ export const copyIndicatorSet = withLatency((fromStanding, toStanding) => {
   if (db.find('indicators', (i) => i.standing === toStanding).length) throw new ApiError('CONFLICT', 'วิทยฐานะนี้มีชุดตัวชี้วัดแล้ว')
   const source = db.find('indicators', (i) => i.standing === fromStanding)
   if (!source.length) throw new ApiError('VALIDATION', 'วิทยฐานะต้นทางยังไม่มีชุดตัวชี้วัด')
-  for (const ind of source) db.insert('indicators', { ...ind, id: `${toStanding}:${ind.part}:${ind.code}`, standing: toStanding, usedCount: 0 })
+  for (const g of db.find('indicatorGroups', (x) => x.standing === fromStanding)) {
+    const id = `${toStanding}:g:${g.kind}`
+    const copy = { ...g, id, standing: toStanding }
+    if (db.get('indicatorGroups', id)) db.update('indicatorGroups', id, copy)
+    else db.insert('indicatorGroups', copy)
+  }
+  for (const ind of source) {
+    const groupId = ind.groupId ? `${toStanding}:g:${ind.groupId.split(':g:')[1]}` : undefined
+    db.insert('indicators', { ...ind, id: `${toStanding}:${ind.part}:${ind.code}`, standing: toStanding, usedCount: 0, ...(groupId ? { groupId } : {}) })
+  }
   audit(db, 'indicator.copy', `คัดลอกชุดตัวชี้วัด ${source.length} รายการ จาก${STANDING_SHORT[fromStanding] || fromStanding} ไป${STANDING_SHORT[toStanding] || toStanding}`, 'u-hr')
   return sortIndicators(db.find('indicators', (i) => i.standing === toStanding))
 })
 
-export const listC3Items = withLatency(() => getMockDb().all('c3Items').sort((a, b) => a.order - b.order))
-
 export const getC2Criteria = withLatency(() => [...LEVEL_DESCRIPTIONS_C2])
 
-export const saveC3Item = withLatency((item) => {
+// ---------- หมวดคะแนน (README 6.3 · ออกแบบ 18 ธ.ค.) ----------
+const groupsOf = (db, standing) => db.find('indicatorGroups', (g) => g.standing === standing).sort((a, b) => a.component - b.component || a.order - b.order)
+
+/** หมวดของวิทยฐานะ พร้อมจำนวนข้อในหมวด */
+export const listGroups = withLatency((standing) => {
   const db = getMockDb()
-  const current = db.get('c3Items', item.id)
-  if (!current) throw new ApiError('NOT_FOUND', 'ไม่พบรายการนี้')
-  const text = String(item.text || '').trim()
-  if (!text) throw new ApiError('VALIDATION', 'กรอกข้อความของรายการ')
-  const saved = db.update('c3Items', item.id, { text, isPlaceholder: false })
-  audit(db, 'c3.update', `แก้รายการองค์ 3 ข้อ ${saved.order}`, 'u-hr')
-  return saved
+  const items = db.find('indicators', (i) => i.standing === standing && i.groupId)
+  return groupsOf(db, standing).map((g) => ({ ...g, itemCount: items.filter((i) => i.groupId === g.id).length }))
+})
+
+/** บันทึกชื่อ ชนิด และคะแนนเต็มของทุกหมวดพร้อมกัน · รวมต้องได้ 100 · มีผลกับ PA1 ที่เริ่มหลังจากนี้ */
+export const saveGroups = withLatency((standing, groups) => {
+  const db = getMockDb()
+  const current = groupsOf(db, standing)
+  if (!current.length) throw new ApiError('NOT_FOUND', 'วิทยฐานะนี้ยังไม่มีหมวด')
+  const byId = new Map((groups || []).map((g) => [g.id, g]))
+  const next = current.map((g) => {
+    const input = byId.get(g.id) || g
+    return { ...g, name: String(input.name ?? '').trim(), type: input.type, fullScore: Number(input.fullScore) }
+  })
+  const problem = groupsProblem(next)
+  if (problem) throw new ApiError('VALIDATION', problem)
+  for (const g of next) db.update('indicatorGroups', g.id, { name: g.name, type: g.type, fullScore: g.fullScore })
+  const summary = next.map((g) => `${g.name} ${GROUP_TYPE_LABELS[g.type]} ${g.fullScore}`).join(' · ')
+  audit(db, 'indicator.groups', `แก้หมวดคะแนน ${STANDING_SHORT[standing] || standing}: ${summary}`, 'u-hr')
+  return groupsOf(db, standing)
 })
 
 // ---------- ข้อมูลการประเมินรายคน (งานบุคลากรและแอดมินดูได้อย่างเดียว: ขอบเขต 8.7.5) ----------
@@ -317,11 +348,11 @@ export const getCase = withLatency((evaluationId) => {
   const round = db.get('rounds', ev.roundId)
   const pa = db.get('paAgreements', ev.paId)
   const dept = teacher.departmentId ? db.get('departments', teacher.departmentId) : null
-  const c3Items = db.all('c3Items').sort((a, b) => a.order - b.order)
+  const c3Items = c3ItemsOf(pa)
   const evaluators = db.find('assignments', (a) => a.evaluationId === ev.id)
     .sort((a, b) => CASE_CAPACITY_ORDER.indexOf(a.capacity) - CASE_CAPACITY_ORDER.indexOf(b.capacity))
     .map((a, i) => {
-      const levels = withAllC3(a.scores, c3Items)
+      const levels = withAllItems(pa, a.scores)
       return { assignmentId: a.id, index: i + 1, name: db.get('users', a.evaluatorId)?.name || '', capacity: a.capacity, status: a.status, confirmedAt: a.confirmedAt, summaryComment: a.summaryComment || '', levels, totals: scoresOf(pa, levels) }
     })
   const confirmed = evaluators.filter((e) => e.status === 'confirmed')
@@ -330,9 +361,10 @@ export const getCase = withLatency((evaluationId) => {
     teacher: { id: teacher.id, name: teacher.name, standingLabel: STANDING_SHORT[teacher.standing] || '', departmentName: dept?.name || '' },
     round: { ...round, label: roundLabel(round) },
     pa,
-    evaluation: { id: ev.id, status: ev.status, submittedAt: ev.submittedAt, self: withAllC3(ev.self, c3Items) },
-    selfTotals: pa.status === 'submitted' ? scoresOf(pa, withAllC3(ev.self, c3Items)) : null,
+    evaluation: { id: ev.id, status: ev.status, submittedAt: ev.submittedAt, self: withAllItems(pa, ev.self) },
+    selfTotals: pa.status === 'submitted' ? scoresOf(pa, ev.self) : null,
     c3Items,
+    c2Item: assignedItemOf(pa),
     levelDescriptions: { 4: [...LEVEL_DESCRIPTIONS_4], 5: [...LEVEL_DESCRIPTIONS_C2] },
     evaluators,
     average,

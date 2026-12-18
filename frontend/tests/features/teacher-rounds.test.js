@@ -15,13 +15,13 @@ test('teacher-a: PA1 step is current with 12 / 22 and continue goes to /me/pa/25
   expect(router.currentRoute.value.path).toMatch(/^\/me\/pa\/2570(\/|$)/)
 })
 
-test('teacher-a history lists 2569 round 2 at 86.40 (ดีมาก)', async () => {
+test('teacher-a history lists 2569 round 2 at 85.71 (ดีมาก)', async () => {
   const { wrapper } = await mountPage({ route: '/me/rounds', accountKey: 'teacher-a' })
   const history = wrapper.find('[data-test=history]').text()
   expect(history).toContain('2569 รอบ 2')
-  expect(history).toContain('86.40')
+  expect(history).toContain('85.71')
   expect(history).toContain('ดีมาก')
-  expect(history).toContain('82.10')
+  expect(history).toContain('81.75')
 })
 
 test('teacher-b: salary step is current and signed file warning shows', async () => {

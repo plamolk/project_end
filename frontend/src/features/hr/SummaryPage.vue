@@ -41,9 +41,10 @@ const setRound = (id) => router.replace({ query: { ...route.query, round: id } }
 
 const columns = [
   { key: 'teacher', label: 'ครู', primary: true },
-  { key: 'c1', label: 'องค์ 1 (80)', align: 'right' },
-  { key: 'c2', label: 'องค์ 2 (10)', align: 'right' },
-  { key: 'c3', label: 'องค์ 3 (10)', align: 'right' },
+  // คะแนนเต็มแต่ละองค์อาจต่างกันตามหมวดใน PA ของแต่ละคน จึงไม่ใส่ตัวเลขบนหัวคอลัมน์ (รวมเต็ม 100 เสมอ)
+  { key: 'c1', label: 'องค์ 1', align: 'right' },
+  { key: 'c2', label: 'องค์ 2', align: 'right' },
+  { key: 'c3', label: 'องค์ 3', align: 'right' },
   { key: 'total', label: 'รวม (100)', align: 'right' },
   { key: 'grade', label: 'ระดับ' },
   { key: 'self', label: 'ตนเอง', align: 'right' },

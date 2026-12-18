@@ -1,9 +1,13 @@
+import { withAllItems } from '@/domain/score-sheet'
+
 // ให้ระดับประเมินตนเองครบทุกข้อ (ใช้ในเทสต์การส่ง)
 export function completeSalary(db, evaluationId) {
   const ev = db.get('salaryEvaluations', evaluationId)
-  const self = structuredClone(ev.self)
-  for (const k of Object.keys(self.c1)) self.c1[k] = { ...self.c1[k], level: self.c1[k].level ?? 3 }
-  self.c2 = { ...self.c2, level: self.c2.level ?? 4 }
-  for (const k of Object.keys(self.c3)) self.c3[k] = { ...self.c3[k], level: self.c3[k].level ?? 3 }
+  const pa = db.get('paAgreements', ev.paId)
+  const self = withAllItems(pa, structuredClone(ev.self))
+  const fill = (map, level) => { for (const k of Object.keys(map)) map[k] = { ...map[k], level: map[k].level ?? level } }
+  fill(self.c1, 3)
+  fill(self.c2, 4)
+  fill(self.c3, 3)
   return db.update('salaryEvaluations', evaluationId, { self })
 }

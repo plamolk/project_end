@@ -1,4 +1,4 @@
-// สูตรคะแนนเลื่อนขั้น (ว 23/2564) ตาม README 3.2 และเอกสารออกแบบ 8.3
+// สูตรพื้นฐานของคะแนนเลื่อนขั้น (ว 23/2564) · สูตรหมวดอยู่ที่ score-sheet.js
 // โค้ดล้วน ไม่ผูกกับ Vue เพื่อให้ backend ใช้ตรวจทานสูตรเดียวกันได้
 
 /** ปัดทศนิยม 2 ตำแหน่งแบบปัดครึ่งขึ้นตามฐานสิบ (89.995 → 90) */
@@ -16,31 +16,6 @@ export function scoreByShare(levels, maxLevels, full) {
   return (sum(levels) / maxTotal) * full
 }
 
-/** องค์ 1: ตอนที่ 1 เต็ม 60 + ตอนที่ 2 (ประเด็นท้าทาย) เต็ม 20 (ค่าตั้งต้น D3) */
-export function scoreC1(part1Levels, part1Max, challengeLevels, challengeMax) {
-  const p1 = scoreByShare(part1Levels, part1Max, 60)
-  const p2 = scoreByShare(challengeLevels, challengeMax, 20)
-  return { c1Part1: round2(p1), c1Part2: round2(p2), c1: round2(p1 + p2) }
-}
-
-/** องค์ 2: ระดับ 1–5 × 2 เต็ม 10 */
-export function scoreC2(level) {
-  return typeof level === 'number' ? level * 2 : 0
-}
-
-/** องค์ 3: ผลรวม 10 ข้อ (1–4) ÷ 4 เต็ม 10 */
-export function scoreC3(levels) {
-  return round2(sum(levels) / 4)
-}
-
-/** คะแนนครบ 3 องค์ · รวม = ผลบวกขององค์ที่ปัดแล้ว (D18) */
-export function componentScores({ part1Levels, part1Max, challengeLevels, challengeMax, c2Level, c3Levels }) {
-  const c1 = scoreC1(part1Levels, part1Max, challengeLevels, challengeMax)
-  const c2 = round2(scoreC2(c2Level))
-  const c3 = scoreC3(c3Levels)
-  return { ...c1, c2, c3, total: round2(c1.c1 + c2 + c3) }
-}
-
 /** ค่าเฉลี่ยรายองค์ของผู้ประเมิน · ปัดรายองค์แล้วรวม */
 export function averageScores(list) {
   if (!list || list.length === 0) return null
@@ -48,5 +23,5 @@ export function averageScores(list) {
   const c1 = avg('c1')
   const c2 = avg('c2')
   const c3 = avg('c3')
-  return { c1Part1: avg('c1Part1'), c1Part2: avg('c1Part2'), c1, c2, c3, total: round2(c1 + c2 + c3) }
+  return { c1Part1: avg('c1Part1'), c1Part2: avg('c1Part2'), c1, c2, c3, total: round2(c1 + c2 + c3), full: list[0].full }
 }

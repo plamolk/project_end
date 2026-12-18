@@ -18,6 +18,7 @@ const props = defineProps({
   selfNote: { type: String, default: '' },
   value: { type: Object, default: () => ({ level: null, comment: '' }) },
   max: { type: Number, default: 4 },
+  yesNo: { type: Boolean, default: false },
   descriptions: { type: Array, default: () => [] },
   readonly: { type: Boolean, default: false },
   /** โหมดตรวจสอบ (งานบุคลากร/แอดมิน): ไม่มีช่องให้ระดับ แสดงเนื้อหาใน slot แทน */
@@ -28,8 +29,8 @@ const set = (patch) => emit('update:value', { level: null, comment: '', ...props
 
 const heading = computed(() => {
   if (props.kind === 'c1') return { over: props.indicator.part === 'challenge' ? 'องค์ 1 · ประเด็นท้าทาย' : `องค์ 1 · ตัวชี้วัด ${props.indicator.code}`, title: props.indicator.title }
-  if (props.kind === 'c2') return { over: 'องค์ 2 · ระดับ 1–5 ทั้งองค์', title: COMPONENT_LABELS.c2 }
-  return { over: `องค์ 3 · ข้อ ${props.c3Item.order}`, title: props.c3Item.isPlaceholder ? `[ข้อ ${props.c3Item.order} · รอรายการจากแบบฟอร์มจริง]` : props.c3Item.text }
+  if (props.kind === 'c2') return { over: 'องค์ 2 · ระดับทั้งองค์', title: COMPONENT_LABELS.c2 }
+  return { over: `องค์ 3 · ข้อ ${props.c3Item.order}`, title: props.c3Item.text }
 })
 const CHALLENGE_FIELDS = {
   method: [['ชื่อเรื่อง', 'title'], ['สภาพปัญหา', 'problem'], ['วิธีการดำเนินการให้บรรลุผล', 'method']],
@@ -87,7 +88,7 @@ const CHALLENGE_FIELDS = {
 
     <slot v-if="review" />
     <div v-else class="card p-5 sm:p-6 flex flex-col gap-4">
-      <LevelPicker data-test="eval-level" :name="`eval-${itemKey}`" :model-value="value?.level ?? null" :max="max" :descriptions="descriptions" :compare-level="selfLevel" :readonly="readonly" label="ระดับที่คุณให้" @update:model-value="set({ level: $event })" />
+      <LevelPicker data-test="eval-level" :name="`eval-${itemKey}`" :model-value="value?.level ?? null" :max="max" :yes-no="yesNo" :descriptions="descriptions" :compare-level="selfLevel" :readonly="readonly" label="ระดับที่คุณให้" @update:model-value="set({ level: $event })" />
       <div class="flex flex-col gap-1">
         <VoiceTextarea :id="`comment-${itemKey}`" label="ความเห็นรายข้อ (ไม่บังคับ)" :rows="2" :model-value="value?.comment || ''" :readonly="readonly" @update:model-value="set({ comment: $event })" />
         <span class="text-xs text-2">ครูจะเห็นหลังยืนยันผล</span>

@@ -2,8 +2,8 @@
 import { withLatency } from './latency'
 import { getMockDb } from './store'
 import { ApiError } from '../errors'
-import { ratedCount } from './scores'
-import { withAllC3 } from '@/domain/score-sheet'
+import { ratedCount, withAllItems } from './scores'
+import { c3ItemsOf, assignedItemOf } from '@/domain/groups'
 import { STANDING_SHORT, STANDING_LABELS } from '@/constants/labels'
 import { evidenceForRound, isPastDeadline } from '@/domain/status'
 import { pushNotification } from './notifications'
@@ -18,14 +18,13 @@ export const getQueue = withLatency((userId, roundId) => {
   const round = roundId ? db.get('rounds', roundId) : db.find('rounds', (r) => r.status === 'open')[0]
   if (!round) throw new ApiError('NOT_FOUND', 'ไม่พบรอบประเมินนี้')
   const evaluations = new Map(db.find('salaryEvaluations', (e) => e.roundId === round.id).map((e) => [e.id, e]))
-  const c3Items = db.all('c3Items')
   const items = db.find('assignments', (a) => a.evaluatorId === userId && evaluations.has(a.evaluationId))
     .map((a) => {
       const ev = evaluations.get(a.evaluationId)
       const teacher = db.get('users', ev.userId)
       const pa = db.get('paAgreements', ev.paId)
       const dept = teacher.departmentId ? db.get('departments', teacher.departmentId) : null
-      const r = ratedCount(pa, withAllC3(a.scores, c3Items))
+      const r = ratedCount(pa, a.scores)
       return {
         assignmentId: a.id,
         teacher: { id: teacher.id, name: teacher.name },
@@ -34,7 +33,7 @@ export const getQueue = withLatency((userId, roundId) => {
         capacity: a.capacity,
         teacherSubmitted: TEACHER_SUBMITTED.includes(ev.status),
         status: a.status,
-        progress: { done: r.c1 + (r.c2 ? 1 : 0) + r.c3, total: r.c1Total + 1 + r.c3Total },
+        progress: { done: r.c1 + r.c2 + r.c3, total: r.c1Total + r.c2Total + r.c3Total },
       }
     })
     .filter((i) => i.teacher.id !== userId)
@@ -78,8 +77,9 @@ export const getCase = withLatency((userId, assignmentId) => {
     round: { ...round, label: roundLabel(round) },
     pa: filterEvidence(pa, evaluation.submittedAt),
     evaluation: { id: evaluation.id, status: evaluation.status, submittedAt: evaluation.submittedAt, self: evaluation.self },
-    c3Items: db.all('c3Items').sort((a, b) => a.order - b.order),
-    assignment: { ...assignment, scores: withAllC3(assignment.scores, db.all('c3Items')) },
+    c3Items: c3ItemsOf(pa),
+    c2Item: assignedItemOf(pa),
+    assignment: { ...assignment, scores: withAllItems(pa, assignment.scores) },
     profileSignature: me?.signatureUrl || '',
     levelDescriptions: { 4: [...LEVEL_DESCRIPTIONS_4], 5: [...LEVEL_DESCRIPTIONS_C2] },
     editable,
@@ -104,8 +104,8 @@ export const confirm = withLatency((assignmentId, { summaryComment = '', signatu
   const { assignment, evaluation, round, pa } = caseContext(db, null, assignmentId)
   if (assignment.status === 'confirmed') return assignment
   if (round.status !== 'open' || isPastDeadline(round.evaluatorDeadline)) throw new ApiError('FORBIDDEN', 'เลยวันปิดการประเมินแล้ว')
-  const r = ratedCount(pa, withAllC3(assignment.scores, db.all('c3Items')))
-  const missing = r.c1Total - r.c1 + (r.c2 ? 0 : 1) + (r.c3Total - r.c3)
+  const r = ratedCount(pa, assignment.scores)
+  const missing = r.c1Total - r.c1 + (r.c2Total - r.c2) + (r.c3Total - r.c3)
   if (missing) throw new ApiError('VALIDATION', `ยังให้คะแนนไม่ครบ ขาดอีก ${missing} ข้อ`, { missing })
   if (!signatureUrl) throw new ApiError('VALIDATION', 'ต้องมีลายเซ็นก่อนยืนยันผล')
   const saved = db.update('assignments', assignmentId, { status: 'confirmed', summaryComment, signatureUrl, confirmedAt: new Date().toISOString() })

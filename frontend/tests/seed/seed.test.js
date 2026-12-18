@@ -1,7 +1,8 @@
 import { test, expect } from 'vitest'
 import { buildSeed, DEMO_ACCOUNTS } from '@/mocks/seed'
 import { paProgress, isPaComplete } from '@/domain/pa-progress'
-import { componentScores, averageScores } from '@/domain/scoring'
+import { averageScores } from '@/domain/scoring'
+import { scoreSheet } from '@/domain/score-sheet'
 import { gradeOf, GRADES } from '@/domain/grade'
 import { PENDING_TEXT } from '@/mocks/seed/indicator-texts'
 import { EXPECTED_LEVEL } from '@/constants/expected-level'
@@ -10,26 +11,28 @@ const s = buildSeed()
 const userOf = (key) => s.users.find((u) => u.id === DEMO_ACCOUNTS[key])
 const paOf = (key, fy = 2570) => s.paAgreements.find((p) => p.userId === DEMO_ACCOUNTS[key] && p.fiscalYear === fy)
 
-function scoresOf(assignment, pa, c3Items) {
-  const std = pa.indicators.filter((i) => i.part === 'standard')
-  const ch = pa.indicators.filter((i) => i.part === 'challenge')
-  return componentScores({
-    part1Levels: std.map((i) => assignment.scores.c1[i.id]?.level ?? null), part1Max: std.map((i) => i.scale),
-    challengeLevels: ch.map((i) => assignment.scores.c1[i.id]?.level ?? null), challengeMax: ch.map((i) => i.scale),
-    c2Level: assignment.scores.c2.level, c3Levels: c3Items.map((c) => assignment.scores.c3[c.id]?.level ?? null),
-  })
-}
 function finalOf(userId, roundId) {
   const ev = s.salaryEvaluations.find((e) => e.userId === userId && e.roundId === roundId)
   const pa = s.paAgreements.find((p) => p.id === ev.paId)
-  const list = s.assignments.filter((a) => a.evaluationId === ev.id && a.status === 'confirmed').map((a) => scoresOf(a, pa, s.c3Items))
+  const list = s.assignments.filter((a) => a.evaluationId === ev.id && a.status === 'confirmed').map((a) => scoreSheet(pa, a.scores))
   return averageScores(list)
 }
 
 const STANDINGS = ['none', 'professional', 'senior_professional', 'expert', 'senior_expert']
 
-test('22 items for each of the 5 standings', () => {
-  for (const st of STANDINGS) expect(s.indicators.filter((i) => i.standing === st)).toHaveLength(22)
+test('33 items (4 workload + 29 scored) and 4 groups for each of the 5 standings', () => {
+  for (const st of STANDINGS) {
+    const items = s.indicators.filter((i) => i.standing === st)
+    expect(items).toHaveLength(33)
+    expect(items.filter((i) => i.groupId)).toHaveLength(29)
+    expect(s.indicatorGroups.filter((g) => g.standing === st).map((g) => [g.kind, g.fullScore])).toEqual([['standard', 60], ['challenge', 20], ['assigned', 10], ['conduct', 10]])
+  }
+  expect(s.indicators.filter((i) => i.standing === 'none' && i.part === 'challenge').map((i) => i.weight)).toEqual([20, 10, 10])
+  expect(s).not.toHaveProperty('c3Items')
+})
+
+test('every PA snapshots its groups', () => {
+  s.paAgreements.forEach((pa) => expect(pa.groups.map((g) => g.kind)).toEqual(['standard', 'challenge', 'assigned', 'conduct']))
 })
 
 test('standard descriptions are the official texts (no placeholder)', () => {
@@ -56,12 +59,13 @@ test('every standard description is non-empty', () => {
   s.indicators.filter((i) => i.part === 'standard').forEach((i) => expect(i.description.trim()).not.toBe(''))
 })
 
-test('c3 has the 10 official items', () => {
-  expect(s.c3Items).toHaveLength(10)
-  expect(s.c3Items.filter((i) => i.isPlaceholder)).toHaveLength(0)
-  expect(s.c3Items[0].text).toBe('ยึดมั่นในสถาบันหลักของประเทศ อันได้แก่ ชาติ ศาสนา พระมหากษัตริย์ และการปกครองระบอบประชาธิปไตยอันมีพระมหากษัตริย์ทรงเป็นประมุข')
-  expect(s.c3Items[5].text).toBe('ปฏิบัติหน้าที่อย่างเป็นธรรมและไม่เลือกปฏิบัติ')
-  expect(s.c3Items[9].text).toBe('มีวินัยและการรักษาวินัย')
+test('component 3 has the 10 official items in every standing', () => {
+  const c3 = (st) => s.indicators.filter((i) => i.standing === st && i.part === 'conduct').sort((a, b) => a.order - b.order).map((i) => ({ text: i.title }))
+  STANDINGS.forEach((st) => expect(c3(st)).toHaveLength(10))
+  const items = c3('expert')
+  expect(items[0].text).toBe('ยึดมั่นในสถาบันหลักของประเทศ อันได้แก่ ชาติ ศาสนา พระมหากษัตริย์ และการปกครองระบอบประชาธิปไตยอันมีพระมหากษัตริย์ทรงเป็นประมุข')
+  expect(items[5].text).toBe('ปฏิบัติหน้าที่อย่างเป็นธรรมและไม่เลือกปฏิบัติ')
+  expect(items[9].text).toBe('มีวินัยและการรักษาวินัย')
 })
 
 test('teacher-a progress 12/22 with workload 1.4 empty', () => {
@@ -80,31 +84,25 @@ test('teacher-c is locked in the open round', () => {
   expect(s.salaryEvaluations.find((e) => e.userId === DEMO_ACCOUNTS['teacher-c'] && e.roundId === '2570-1').status).toBe('locked')
 })
 
-test('teacher-a 2569-2 final 86.40 very good, 2569-1 82.10', () => {
+test('teacher-a 2569-2 final 85.71 very good, 2569-1 81.75 (challenge weighted 20/10/10)', () => {
   const a = finalOf(DEMO_ACCOUNTS['teacher-a'], '2569-2')
-  expect(a.total).toBe(86.4)
+  expect(a.total).toBe(85.71)
   expect(gradeOf(a.total).key).toBe('very_good')
-  expect(finalOf(DEMO_ACCOUNTS['teacher-a'], '2569-1').total).toBe(82.1)
+  expect(finalOf(DEMO_ACCOUNTS['teacher-a'], '2569-1').total).toBe(81.75)
 })
 
 test('teacher-a 2569-2 self total 92', () => {
   const ev = s.salaryEvaluations.find((e) => e.userId === DEMO_ACCOUNTS['teacher-a'] && e.roundId === '2569-2')
   const pa = s.paAgreements.find((p) => p.id === ev.paId)
-  const std = pa.indicators.filter((i) => i.part === 'standard')
-  const ch = pa.indicators.filter((i) => i.part === 'challenge')
-  const self = componentScores({
-    part1Levels: std.map((i) => ev.self.c1[i.id].level), part1Max: std.map(() => 4),
-    challengeLevels: ch.map((i) => ev.self.c1[i.id].level), challengeMax: ch.map(() => 4),
-    c2Level: ev.self.c2.level, c3Levels: s.c3Items.map((c) => ev.self.c3[c.id].level),
-  })
-  expect(self.total).toBe(92)
+  expect(scoreSheet(pa, ev.self).total).toBe(92)
 })
 
-test('deputy academic gave c3-1 level 3 to teacher-a in 2569-2 (score-edit demo)', () => {
+test('deputy academic gave component 3 item 1 level 3 to teacher-a in 2569-2 (score-edit demo)', () => {
   const ev = s.salaryEvaluations.find((e) => e.userId === DEMO_ACCOUNTS['teacher-a'] && e.roundId === '2569-2')
   const dep = s.leadership.find((l) => l.position === 'deputy_academic').userId
   const a = s.assignments.find((x) => x.evaluationId === ev.id && x.evaluatorId === dep)
-  expect(a.scores.c3['c3-1'].level).toBe(3)
+  const pa = s.paAgreements.find((p) => p.id === ev.paId)
+  expect(a.scores.c3[`${pa.standing}:conduct:1`].level).toBe(3)
 })
 
 test('all five grades appear in 2569-2', () => {

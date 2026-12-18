@@ -1,4 +1,5 @@
 <script setup>
+import { computed } from 'vue'
 import { useConfirm } from 'primevue/useconfirm'
 import { IconPlus, IconTrash } from '@tabler/icons-vue'
 import { COMPONENT_LABELS } from '@/constants/labels'
@@ -9,10 +10,17 @@ import EvidenceUploader from '@/components/EvidenceUploader.vue'
 const props = defineProps({
   value: { type: Object, required: true },
   descriptions: { type: Array, default: () => [] },
+  max: { type: Number, default: 5 },
+  yesNo: { type: Boolean, default: false },
+  fullScore: { type: Number, default: 10 },
   readonly: { type: Boolean, default: false },
 })
 const emit = defineEmits(['update:value'])
 const confirm = useConfirm()
+// เกณฑ์ทางการ 1–5 ใช้ได้เมื่อหมวดยังเป็นสเกล 1–5 (งานบุคลากรเปลี่ยนชนิดหมวดได้)
+const criteria = computed(() => (!props.yesNo && props.descriptions.length === props.max ? props.descriptions : []))
+const pickerLabel = computed(() => (props.yesNo ? 'ระดับทั้งองค์ (มี / ไม่มี)' : `ระดับทั้งองค์ (1–${props.max} ตามร้อยละของงานที่สำเร็จ)`))
+const pointsOf = (level) => Math.round((level / props.max) * props.fullScore * 100) / 100
 const newId = () => `c2-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
 const tasks = () => props.value.tasks || []
 
@@ -34,7 +42,7 @@ function removeTask(i) {
 <template>
   <section class="flex flex-col gap-4">
     <div class="card p-5 sm:p-6">
-      <p class="text-sm text-2">องค์ 2 · เต็ม 10 คะแนน</p>
+      <p class="text-sm text-2">องค์ 2 · เต็ม {{ fullScore }} คะแนน</p>
       <h2 class="text-xl font-semibold">{{ COMPONENT_LABELS.c2 }}</h2>
       <p class="text-sm text-2 mt-1">งานที่ได้รับมอบหมายนอกเหนือจาก PA1 เพิ่มได้หลายรายการ</p>
     </div>
@@ -61,12 +69,12 @@ function removeTask(i) {
     <button v-if="!readonly" type="button" class="add-btn" @click="addTask"><IconPlus :size="18" aria-hidden="true" />เพิ่มงานที่ได้รับมอบหมาย</button>
 
     <div class="card p-5 sm:p-6 flex flex-col gap-3">
-      <LevelPicker data-test="c2-level" :model-value="value.level ?? null" :max="5" :descriptions="descriptions" :readonly="readonly" label="ระดับทั้งองค์ (1–5 ตามร้อยละของงานที่สำเร็จ)" @update:model-value="set({ level: $event })" />
-      <p v-if="value.level" data-test="c2-points" class="num font-semibold">= {{ value.level * 2 }} คะแนน</p>
-      <details class="text-sm text-2">
+      <LevelPicker data-test="c2-level" :model-value="value.level ?? null" :max="max" :yes-no="yesNo" :descriptions="descriptions" :readonly="readonly" :label="pickerLabel" @update:model-value="set({ level: $event })" />
+      <p v-if="typeof value.level === 'number'" data-test="c2-points" class="num font-semibold">= {{ pointsOf(value.level) }} คะแนน</p>
+      <details v-if="criteria.length" class="text-sm text-2">
         <summary class="cursor-pointer" style="min-height: 44px; display: flex; align-items: center">ดูเกณฑ์ระดับ</summary>
         <ol class="m-0 pl-5">
-          <li v-for="(d, i) in descriptions" :key="i">ระดับ {{ i + 1 }}: {{ d }} ({{ (i + 1) * 2 }} คะแนน)</li>
+          <li v-for="(d, i) in criteria" :key="i">ระดับ {{ i + 1 }}: {{ d }} ({{ pointsOf(i + 1) }} คะแนน)</li>
         </ol>
       </details>
     </div>

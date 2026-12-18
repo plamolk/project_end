@@ -1,5 +1,6 @@
 // ชุดตัวชี้วัด PA ตามวิทยฐานะ · ชื่อคัดลอกจาก README 3.1 ตรงตัว
 import { INDICATOR_TEXTS, PENDING_TEXT } from './indicator-texts'
+import { DEFAULT_GROUPS, groupIdOf } from '@/domain/groups'
 
 export const WORKLOAD_TITLES = {
   '1.1': 'ชั่วโมงสอนตามตารางสอน',
@@ -34,6 +35,10 @@ export const CHALLENGE_TITLES = {
 
 export { AREA_LABELS as AREA_TITLES } from '@/constants/labels'
 
+// น้ำหนักประเด็นท้าทายตามแม่แบบ (วิธีดำเนินการ 20 · เชิงปริมาณ 10 · เชิงคุณภาพ 10)
+export const CHALLENGE_WEIGHTS = Object.freeze({ method: 20, quantitative: 10, qualitative: 10 })
+const ASSIGNED_TITLE = DEFAULT_GROUPS.find((g) => g.kind === 'assigned').name
+
 export function buildIndicatorSet(standing) {
   const texts = INDICATOR_TEXTS[standing] || {}
   const make = (part, code, title, area = null, extra = {}) => ({
@@ -45,7 +50,6 @@ export function buildIndicatorSet(standing) {
     title,
     description: '',
     suggestions: [],
-    scale: 4,
     evidenceRequired: false,
     usedCount: 0,
     ...extra,
@@ -58,12 +62,14 @@ export function buildIndicatorSet(standing) {
         suggestions: texts[code]?.suggestions || [],
       }),
     ),
-    ...Object.entries(CHALLENGE_TITLES).map(([code, title]) => make('challenge', code, title)),
-  ]
+    ...Object.entries(CHALLENGE_TITLES).map(([code, title]) => make('challenge', code, title, null, { weight: CHALLENGE_WEIGHTS[code] })),
+    make('assigned', '1', ASSIGNED_TITLE),
+    ...C3_TEXTS.map((text, i) => make('conduct', String(i + 1), text, null, { order: i + 1 })),
+  ].map((item) => (item.part === 'workload' ? item : { groupId: groupIdOf(standing, item.part), weight: 1, ...item }))
 }
 
-// องค์ 3 · 10 ข้อจากแม่แบบแบบประเมิน (เหมือนกันทุกวิทยฐานะ)
-const C3_TEXTS = [
+// องค์ 3 · 10 ข้อจากแม่แบบแบบประเมิน (ค่าตั้งต้นเหมือนกันทุกวิทยฐานะ)
+export const C3_TEXTS = [
   'ยึดมั่นในสถาบันหลักของประเทศ อันได้แก่ ชาติ ศาสนา พระมหากษัตริย์ และการปกครองระบอบประชาธิปไตยอันมีพระมหากษัตริย์ทรงเป็นประมุข',
   'มีความซื่อสัตย์ สุจริต มีจิตสำนึกที่ดี มีความรับผิดชอบต่อหน้าที่และต่อผู้เกี่ยวข้อง ในฐานะข้าราชการครูและบุคลากรทางการศึกษา',
   'มีความกล้าคิด กล้าตัดสินใจ กล้าแสดงออก และกระทำในสิ่งที่ถูกต้อง ชอบธรรม',
@@ -75,5 +81,3 @@ const C3_TEXTS = [
   'ยึดถือและปฏิบัติตามจรรยาบรรณของวิชาชีพ',
   'มีวินัยและการรักษาวินัย',
 ]
-
-export const C3_ITEMS = C3_TEXTS.map((text, i) => ({ id: `c3-${i + 1}`, order: i + 1, text, isPlaceholder: false }))

@@ -23,7 +23,7 @@ test('page shows 5 grade cards and expanding teacher-a lists 6 evaluators with t
   await row.find('[data-test=expand]').trigger('click')
   const detail = wrapper.find('[data-test=evaluator-breakdown]')
   expect(detail.find('table').element.tBodies[0].rows).toHaveLength(6)
-  expect(detail.text()).toContain('เฉลี่ย 86.40')
+  expect(detail.text()).toContain('เฉลี่ย 85.71')
 })
 
 test('department filter narrows the rows', async () => {

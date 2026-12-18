@@ -8,6 +8,9 @@ const props = defineProps({
   items: { type: Array, required: true },
   value: { type: Object, required: true },
   descriptions: { type: Array, default: () => [] },
+  max: { type: Number, default: 4 },
+  yesNo: { type: Boolean, default: false },
+  fullScore: { type: Number, default: 10 },
   readonly: { type: Boolean, default: false },
 })
 const emit = defineEmits(['update:value'])
@@ -18,7 +21,7 @@ const set = (id, patch) => emit('update:value', { ...props.value, [id]: { ...ent
 <template>
   <section class="flex flex-col gap-4">
     <div class="card p-5 sm:p-6">
-      <p class="text-sm text-2">องค์ 3 · เต็ม 10 คะแนน (ผลรวม 10 ข้อ ÷ 4)</p>
+      <p class="text-sm text-2">องค์ 3 · เต็ม {{ fullScore }} คะแนน ({{ items.length }} ข้อ)</p>
       <h2 class="text-xl font-semibold">{{ COMPONENT_LABELS.c3 }}</h2>
     </div>
     <article v-for="item in items" :key="item.id" data-test="c3-item" class="card p-5 sm:p-6 flex flex-col gap-3">
@@ -29,7 +32,7 @@ const set = (id, patch) => emit('update:value', { ...props.value, [id]: { ...ent
       </header>
       <VoiceTextarea :id="`c3-${item.id}`" label="คำอธิบายการปฏิบัติ" :rows="2" :model-value="entryOf(item.id).description" :readonly="readonly" @update:model-value="set(item.id, { description: $event })" />
       <EvidenceUploader :model-value="entryOf(item.id).evidence || []" :readonly="readonly" label="รูปหลักฐาน" @update:model-value="set(item.id, { evidence: $event })" />
-      <LevelPicker :data-test="`c3-level-${item.order}`" :model-value="entryOf(item.id).level" :max="4" :descriptions="descriptions" :readonly="readonly" :label="`ระดับ ข้อ ${item.order}`" @update:model-value="set(item.id, { level: $event })" />
+      <LevelPicker :data-test="`c3-level-${item.order}`" :model-value="entryOf(item.id).level" :max="max" :yes-no="yesNo" :descriptions="descriptions" :readonly="readonly" :label="`ระดับ ข้อ ${item.order}`" @update:model-value="set(item.id, { level: $event })" />
     </article>
   </section>
 </template>

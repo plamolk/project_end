@@ -1,6 +1,7 @@
 // จัดข้อมูล PA1 และแบบประเมินตนเองให้เป็นแถวพร้อมพิมพ์ (ใช้ทั้งภาพตัวอย่างและตอนพิมพ์)
 import { AREA_LABELS } from '@/constants/labels'
-import { scoresOf } from './score-sheet'
+import { scoresOf, entryOf } from './score-sheet'
+import { c3ItemsOf, assignedItemOf, maxOfItem, typeOfItem } from './groups'
 import { semestersOf } from './fiscal'
 import { evidenceForRound } from './status'
 
@@ -52,19 +53,26 @@ export function buildPaDoc(pa) {
   }
 }
 
-export function buildSelfDoc(pa, evaluation, c3Items) {
+export function buildSelfDoc(pa, evaluation) {
   const self = evaluation.self || {}
-  const row = (i) => ({ code: i.code, title: i.title, level: levelOf(self.c1?.[i.id]), max: i.scale || 4 })
-  const c3 = [...c3Items].sort((a, b) => a.order - b.order).map((item) => ({ order: item.order, title: item.text || item.title || '', level: levelOf(self.c3?.[item.id]) }))
-  const scores = scoresOf(pa, { c1: self.c1, c2: self.c2, c3: Object.fromEntries(c3Items.map((item) => [item.id, self.c3?.[item.id] || { level: null }])) })
+  const row = (i) => ({ code: i.code, title: i.title, level: levelOf(entryOf(self, pa, i)), max: maxOfItem(pa, i), type: typeOfItem(pa, i) })
+  const c3Items = c3ItemsOf(pa)
+  const c3 = c3Items.map((item) => {
+    const ind = pa.indicators.find((i) => i.id === item.id)
+    return { order: item.order, title: item.text, level: levelOf(self.c3?.[item.id]), max: maxOfItem(pa, ind), type: typeOfItem(pa, ind) }
+  })
+  const scores = scoresOf(pa, self)
   const c3Evidence = c3Items.flatMap((item) => self.c3?.[item.id]?.evidence || [])
-  const tasks = (self.c2?.tasks || []).map((t) => ({ title: t.title || '', orderRef: t.orderRef || '', result: t.result || '', evidence: t.evidence || [] }))
+  const tasks = (self.c2Tasks || []).map((t) => ({ title: t.title || '', orderRef: t.orderRef || '', result: t.result || '', evidence: t.evidence || [] }))
+  const assigned = assignedItemOf(pa)
+  const fullOf = (kind) => scores.groups.filter((g) => g.kind === kind).reduce((acc, g) => acc + g.fullScore, 0)
   return {
     part1: pa.indicators.filter((i) => i.part === 'standard').map(row),
     challenge: pa.indicators.filter((i) => i.part === 'challenge').map(row),
-    c2: { level: levelOf(self.c2), tasks },
+    c2: { level: assigned ? levelOf(self.c2?.[assigned.id]) : null, max: assigned ? maxOfItem(pa, assigned) : 5, type: assigned ? typeOfItem(pa, assigned) : 'scale5', tasks },
     c3,
     scores,
+    full: { part1: fullOf('standard'), part2: fullOf('challenge'), ...scores.full, total: scores.full.c1 + scores.full.c2 + scores.full.c3 },
     // หลักฐานนับถึงเวลาที่ครูส่งแบบของรอบนี้ (ค่าตั้งต้น D8)
     evidence: evidenceForRound([...paEvidence(pa), ...tasks.flatMap((t) => t.evidence), ...c3Evidence], evaluation.submittedAt),
   }

@@ -134,3 +134,32 @@ test('[review] opening the self-assessment document right after a change include
   expect(row.textContent).toContain(String(level))
   wrapper.unmount()
 })
+
+test('KPI full scores come from the PA groups; the component 2 level is stored on its item', async () => {
+  const { wrapper, db } = await mountPage({ route: '/me/salary/2570-1?tab=c2', accountKey: 'teacher-b' })
+  await flushPromises()
+  expect(wrapper.find('[data-test=kpi-c1]').text()).toContain('/ 80')
+  expect(wrapper.find('[data-test=kpi-c2]').text()).toContain('/ 10')
+  expect(wrapper.find('[data-test=kpi-c3]').text()).toContain('/ 10')
+  await pickLevel(wrapper, 'c2-level', 3)
+  await flushPromises()
+  await new Promise((r) => setTimeout(r, 1100))
+  await flushPromises()
+  const ev = db.get('salaryEvaluations', 'se-u-t02-2570-1')
+  const pa = db.get('paAgreements', ev.paId)
+  expect(ev.self.c2[`${pa.standing}:assigned:1`].level).toBe(3)
+  expect(Array.isArray(ev.self.c2Tasks)).toBe(true)
+})
+
+test('a yes/no group shows มี / ไม่มี to the teacher', async () => {
+  const { wrapper } = await mountPage({
+    route: '/me/salary/2570-1?tab=c3', accountKey: 'teacher-b',
+    beforeMount: ({ db }) => {
+      const pa = db.find('paAgreements', (p) => p.userId === 'u-t02' && p.fiscalYear === 2570)[0]
+      db.update('paAgreements', pa.id, { groups: pa.groups.map((g) => (g.kind === 'conduct' ? { ...g, type: 'yes_no' } : g)) })
+    },
+  })
+  await flushPromises()
+  const first = wrapper.find('[data-test=c3-item]')
+  expect(first.findAll('label.level').map((l) => l.text())).toEqual(['มี', 'ไม่มี'])
+})

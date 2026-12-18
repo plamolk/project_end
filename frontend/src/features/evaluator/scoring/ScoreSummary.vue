@@ -1,4 +1,5 @@
 <script setup>
+import { computed } from 'vue'
 import { useConfirm } from 'primevue/useconfirm'
 import Button from 'primevue/button'
 import { IconAlertCircle } from '@tabler/icons-vue'
@@ -18,12 +19,8 @@ const props = defineProps({
 })
 const emit = defineEmits(['update:comment', 'update:signature', 'confirm'])
 const confirm = useConfirm()
-const ROWS = [
-  ['c1Part1', 'องค์ 1 ตอนที่ 1 ตัวชี้วัด 15 ข้อ', 60],
-  ['c1Part2', 'องค์ 1 ตอนที่ 2 ประเด็นท้าทาย', 20],
-  ['c2', 'องค์ 2 การมีส่วนร่วมในการพัฒนาการศึกษา', 10],
-  ['c3', 'องค์ 3 วินัย คุณธรรม จริยธรรม จรรยาบรรณ', 10],
-]
+// แถวตามหมวดของ PA (ชื่อหมวด คะแนนเต็ม) · คะแนนคิดจาก scoreSheet
+const rows = computed(() => (props.scores?.groups || []).map((g) => ({ key: g.id, label: `องค์ ${g.component} ${g.name}`, full: g.fullScore, value: g.score })))
 function ask() {
   confirm.require({
     header: 'ยืนยันส่งผล',
@@ -45,9 +42,9 @@ function ask() {
       <table v-else class="w-full text-sm mt-4" style="border-collapse: collapse">
         <caption class="sr-only">คะแนนที่คุณให้</caption>
         <tbody>
-          <tr v-for="[key, label, full] in ROWS" :key="key" style="border-bottom: 1px solid var(--line)">
+          <tr v-for="{ key, label, full, value } in rows" :key="key" style="border-bottom: 1px solid var(--line)">
             <th scope="row" class="py-2 pr-3 text-left font-normal">{{ label }}</th>
-            <td class="py-2 text-right num">{{ formatScore(scores[key]) }} <span class="text-2">/ {{ full }}</span></td>
+            <td class="py-2 text-right num">{{ formatScore(value) }} <span class="text-2">/ {{ full }}</span></td>
           </tr>
           <tr data-test="summary-total">
             <th scope="row" class="py-3 pr-3 text-left font-semibold">รวม</th>

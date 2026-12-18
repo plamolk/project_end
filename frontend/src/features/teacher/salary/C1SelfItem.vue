@@ -12,6 +12,8 @@ const props = defineProps({
   challenge: { type: Object, default: null },
   value: { type: Object, default: () => ({ level: null, note: '' }) },
   descriptions: { type: Array, default: () => [] },
+  max: { type: Number, default: 4 },
+  yesNo: { type: Boolean, default: false },
   readonly: { type: Boolean, default: false },
   editPath: { type: String, required: true },
   submittedAt: { type: String, default: null },
@@ -64,7 +66,7 @@ const set = (patch) => emit('update:value', { level: null, note: '', ...props.va
     </div>
 
     <div class="card p-5 sm:p-6 flex flex-col gap-4">
-      <LevelPicker data-test="self-level" :model-value="value?.level ?? null" :max="indicator.scale || 4" :descriptions="descriptions" :readonly="readonly" label="ระดับที่ประเมินตนเอง" @update:model-value="set({ level: $event })" />
+      <LevelPicker data-test="self-level" :model-value="value?.level ?? null" :max="max" :yes-no="yesNo" :descriptions="descriptions" :readonly="readonly" label="ระดับที่ประเมินตนเอง" @update:model-value="set({ level: $event })" />
       <VoiceTextarea :id="`note-${indicator.id}`" label="เหตุผลประกอบสั้นๆ (ไม่บังคับ)" :rows="2" :model-value="value?.note || ''" :readonly="readonly" @update:model-value="set({ note: $event })" />
     </div>
   </section>

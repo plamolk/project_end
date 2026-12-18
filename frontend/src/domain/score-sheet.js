@@ -1,36 +1,68 @@
-// แปลงชุดคะแนน { c1: {id: {level}}, c2: {level}, c3: {id: {level}} } เป็นคะแนนตามสูตร (ใช้ทั้งหน้าจอและชั้นข้อมูล)
-import { componentScores } from './scoring'
+// แปลงชุดคะแนน { c1, c2, c3 } (แต่ละองค์เป็นแผนที่ รหัสข้อ → { level }) เป็นคะแนนตามหมวด
+// ใช้ทั้งหน้าจอและชั้นข้อมูล · สูตรหมวด = Σ(ระดับ ÷ ระดับเต็ม × น้ำหนัก) ÷ Σน้ำหนัก × คะแนนเต็ม
+import { round2 } from './scoring'
+import { maxLevelOf, scoredItemsOf, groupOfItem } from './groups'
 
 const levelOf = (v) => (v && typeof v.level === 'number' ? v.level : null)
+const keyOf = (group) => `c${group?.component || 1}`
 
-/** แยกระดับตามตัวชี้วัดที่ snapshot ไว้ใน PA (ค่าตั้งต้น D16) */
-export function levelsFrom(pa, scores) {
-  const standard = pa.indicators.filter((i) => i.part === 'standard')
-  const challenge = pa.indicators.filter((i) => i.part === 'challenge')
+/** คะแนนของข้อหนึ่งในชุดคะแนน (อ่านตามองค์ของหมวด) */
+export function entryOf(scores, pa, item) {
+  return scores?.[keyOf(groupOfItem(pa, item))]?.[item.id]
+}
+
+function groupScore(group, items, scores, pa) {
+  const max = maxLevelOf(group.type)
+  const totalWeight = items.reduce((acc, i) => acc + (Number(i.weight) || 0), 0)
+  if (!totalWeight) return 0
+  const got = items.reduce((acc, i) => {
+    const level = levelOf(entryOf(scores, pa, i))
+    return acc + (level === null ? 0 : (Math.min(level, max) / max) * (Number(i.weight) || 0))
+  }, 0)
+  return (got / totalWeight) * (Number(group.fullScore) || 0)
+}
+
+/** คะแนนรายหมวด รายองค์ และรวม · องค์ปัด 2 ตำแหน่ง รวม = ผลบวกองค์ที่ปัดแล้ว (D18) */
+export function scoreSheet(pa, scores) {
+  const items = scoredItemsOf(pa)
+  const groups = (pa?.groups || []).map((g) => {
+    const raw = groupScore(g, items.filter((i) => i.groupId === g.id), scores, pa)
+    return { id: g.id, component: g.component, kind: g.kind, name: g.name, fullScore: Number(g.fullScore) || 0, raw, score: round2(raw) }
+  })
+  const sumRaw = (pick) => groups.filter(pick).reduce((acc, g) => acc + g.raw, 0)
+  const full = (c) => groups.filter((g) => g.component === c).reduce((acc, g) => acc + g.fullScore, 0)
+  const c1 = round2(sumRaw((g) => g.component === 1))
+  const c2 = round2(sumRaw((g) => g.component === 2))
+  const c3 = round2(sumRaw((g) => g.component === 3))
   return {
-    part1Levels: standard.map((i) => levelOf(scores?.c1?.[i.id])),
-    part1Max: standard.map((i) => i.scale || 4),
-    challengeLevels: challenge.map((i) => levelOf(scores?.c1?.[i.id])),
-    challengeMax: challenge.map((i) => i.scale || 4),
-    c2Level: levelOf(scores?.c2),
-    c3Levels: Object.values(scores?.c3 || {}).map(levelOf),
+    groups: groups.map(({ raw, ...g }) => g),
+    c1Part1: round2(sumRaw((g) => g.kind === 'standard')),
+    c1Part2: round2(sumRaw((g) => g.kind === 'challenge')),
+    c1, c2, c3,
+    total: round2(c1 + c2 + c3),
+    full: { c1: full(1), c2: full(2), c3: full(3) },
   }
 }
 
-export function scoresOf(pa, scores) {
-  return componentScores(levelsFrom(pa, scores))
-}
+export const scoresOf = scoreSheet
 
-/** จำนวนข้อที่ให้ระดับแล้ว */
+/** จำนวนข้อที่ให้ระดับแล้วรายองค์ */
 export function ratedCount(pa, scores) {
-  const l = levelsFrom(pa, scores)
-  const n = (arr) => arr.filter((v) => v !== null).length
-  return { c1: n(l.part1Levels) + n(l.challengeLevels), c1Total: l.part1Levels.length + l.challengeLevels.length, c2: l.c2Level !== null, c3: n(l.c3Levels), c3Total: l.c3Levels.length }
+  const out = { c1: 0, c1Total: 0, c2: 0, c2Total: 0, c3: 0, c3Total: 0 }
+  for (const item of scoredItemsOf(pa)) {
+    const key = keyOf(groupOfItem(pa, item))
+    out[`${key}Total`] += 1
+    if (levelOf(entryOf(scores, pa, item)) !== null) out[key] += 1
+  }
+  return out
 }
 
-/** เติมข้อขององค์ 3 ที่ยังไม่มีในชุดคะแนนเป็นระดับว่าง เพื่อให้นับจำนวนข้อครบ 10 */
-export function withAllC3(scores, c3Items) {
-  const c3 = { ...(scores?.c3 || {}) }
-  for (const item of c3Items) if (!c3[item.id]) c3[item.id] = { level: null, comment: '' }
-  return { c1: { ...(scores?.c1 || {}) }, c2: { level: null, comment: '', ...(scores?.c2 || {}) }, c3 }
+/** เติมข้อที่ยังไม่มีในชุดคะแนนเป็นระดับว่าง (คงข้อมูลเดิมของข้อที่มีอยู่) */
+export function withAllItems(pa, scores) {
+  const out = { ...(scores || {}), c1: { ...(scores?.c1 || {}) }, c2: { ...(scores?.c2 || {}) }, c3: { ...(scores?.c3 || {}) } }
+  for (const item of scoredItemsOf(pa)) {
+    const key = keyOf(groupOfItem(pa, item))
+    if (!out[key][item.id]) out[key][item.id] = { level: null }
+  }
+  return out
 }

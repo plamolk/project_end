@@ -17,11 +17,12 @@ const confirm = useConfirm()
 const form = ref(null)
 const newSuggestion = ref('')
 watch(() => [props.visible, props.indicator], () => {
-  if (props.visible && props.indicator) form.value = { suggestions: [], description: '', scale: 4, evidenceRequired: false, area: 1, ...JSON.parse(JSON.stringify(props.indicator)) }
+  if (props.visible && props.indicator) form.value = { suggestions: [], description: '', weight: 1, evidenceRequired: false, area: 1, ...JSON.parse(JSON.stringify(props.indicator)) }
   newSuggestion.value = ''
 }, { immediate: true })
 const isNew = computed(() => !props.indicator?.id)
-const PARTS = { workload: 'ภาระงาน', standard: 'ตัวชี้วัดตามมาตรฐาน', challenge: 'ประเด็นท้าทาย' }
+const PARTS = { workload: 'ภาระงาน (ไม่นับคะแนน)', standard: 'ตัวชี้วัดตามมาตรฐาน', challenge: 'ประเด็นท้าทาย', assigned: 'งานที่ได้รับมอบหมาย (องค์ 2)', conduct: 'วินัย คุณธรรม (องค์ 3)' }
+const scored = computed(() => form.value && form.value.part !== 'workload')
 
 function addSuggestion() {
   const s = newSuggestion.value.trim()
@@ -75,12 +76,10 @@ function askDelete() {
           <button type="button" class="btn" @click="addSuggestion"><IconPlus :size="16" aria-hidden="true" />เพิ่ม</button>
         </div>
       </div>
-      <fieldset class="border-0 p-0 m-0">
-        <legend class="font-semibold text-sm mb-1">สเกล</legend>
-        <div class="flex gap-2">
-          <label v-for="n in [4, 5]" :key="n" class="choice" :class="{ on: Number(form.scale) === n }"><input v-model.number="form.scale" type="radio" name="scale" class="sr-only" :value="n" />1–{{ n }}</label>
-        </div>
-      </fieldset>
+      <label v-if="scored" class="field"><span>น้ำหนักในหมวด</span>
+        <input v-model="form.weight" data-test="ind-weight" type="number" min="0" step="0.5" inputmode="decimal" class="text-input w-32" />
+        <span class="text-xs text-2">ข้อที่น้ำหนักมากกว่ามีผลกับคะแนนหมวดมากกว่า · ระดับที่เลือกได้ขึ้นกับชนิดของหมวด</span>
+      </label>
       <label v-if="form.part === 'standard'" class="check"><input v-model="form.evidenceRequired" type="checkbox" />ต้องมีหลักฐานก่อนส่ง PA1</label>
       <p v-if="form.usedCount > 0" class="text-xs text-2">ใช้แล้วใน PA1 {{ form.usedCount }} คน · ลบหรือเปลี่ยนเลขข้อไม่ได้ แก้ชื่อและคำอธิบายได้</p>
       <p v-if="error" class="text-sm" style="color: var(--brand-700)" role="alert">{{ error }}</p>
@@ -101,8 +100,6 @@ function askDelete() {
 .sug { display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 10px; border: 1px solid var(--line); border-radius: var(--radius-control); }
 .icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: var(--radius-control); color: var(--text-2); }
 .btn { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--radius-control); background: #fff; }
-.choice { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid var(--line-strong); border-radius: var(--radius-control); cursor: pointer; }
-.choice.on { border-color: var(--brand-600); background: var(--brand-50); color: var(--brand-700); font-weight: 600; }
 .check { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: var(--fs-14); cursor: pointer; }
 .check input { width: 20px; height: 20px; accent-color: var(--brand-600); }
 </style>

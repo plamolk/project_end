@@ -2,7 +2,7 @@
 import { averageScores } from '@/domain/scoring'
 import { scoresOf } from '@/domain/score-sheet'
 
-export { levelsFrom, scoresOf, ratedCount } from '@/domain/score-sheet'
+export { scoresOf, ratedCount, withAllItems } from '@/domain/score-sheet'
 
 /** ผลสุดท้าย = ค่าเฉลี่ยของผู้ประเมินที่ยืนยันแล้ว (ค่าตั้งต้น Q4) · ยังไม่มีคืน null */
 export function finalScoresOf(db, evaluation) {

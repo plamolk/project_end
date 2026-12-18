@@ -25,13 +25,17 @@ const item = computed(() => props.items.find((i) => i.ref === itemRef.value) || 
 const oldValue = computed(() => {
   if (!item.value) return null
   const s = props.row.levels
-  if (itemRef.value === 'c2') return s.c2?.level ?? null
   const [part, ...rest] = itemRef.value.split(':')
   return s[part]?.[rest.join(':')]?.level ?? null
 })
+const levelOptions = computed(() => {
+  if (!item.value) return []
+  if (item.value.yesNo) return [{ value: 1, text: 'มี' }, { value: 0, text: 'ไม่มี' }]
+  return Array.from({ length: item.value.max }, (_, i) => ({ value: i + 1, text: `ระดับ ${i + 1}` }))
+})
 const groups = computed(() => [
   { label: 'องค์ 1', items: props.items.filter((i) => i.ref.startsWith('c1:')) },
-  { label: 'องค์ 2', items: props.items.filter((i) => i.ref === 'c2') },
+  { label: 'องค์ 2', items: props.items.filter((i) => i.ref.startsWith('c2:')) },
   { label: 'องค์ 3', items: props.items.filter((i) => i.ref.startsWith('c3:')) },
 ])
 
@@ -73,7 +77,7 @@ function submit() {
       <label class="field"><span>คะแนนใหม่</span>
         <select v-model="newValue" data-test="edit-new" class="text-input" :disabled="!item">
           <option value="">เลือกระดับ</option>
-          <option v-for="n in item?.max || 0" :key="n" :value="String(n)" :disabled="n === oldValue">ระดับ {{ n }}</option>
+          <option v-for="o in levelOptions" :key="o.value" :value="String(o.value)" :disabled="o.value === oldValue">{{ o.text }}</option>
         </select>
       </label>
     </div>
