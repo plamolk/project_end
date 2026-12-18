@@ -1,5 +1,6 @@
 // api โหมดข้อมูลสมมติ · ครู
 import { withLatency } from './latency'
+import { sortByRole } from '@/domain/committee'
 import { getMockDb } from './store'
 import { ApiError } from '../errors'
 import { paProgress } from '@/domain/pa-progress'
@@ -118,15 +119,17 @@ function paContext(db, userId, fiscalYear) {
   const round1 = rounds.find((r) => r.number === 1)
   const ev1 = round1 ? db.find('salaryEvaluations', (e) => e.userId === userId && e.roundId === round1.id)[0] : null
   const round1Assignments = ev1 ? db.find('assignments', (a) => a.evaluationId === ev1.id) : []
-  const director = db.find('leadership', (l) => l.position === 'director')[0]
-  const signerName = director?.userId ? db.get('users', director.userId)?.name || '' : ''
+  // ผู้เห็นชอบ PA1 = ผู้อำนวยการ ณ วันที่ครูส่ง · ยังไม่ส่ง = ผู้อำนวยการปัจจุบัน
+  const directorId = db.get('committeeDefaults', 'default')?.directorId
+  const signerName = pa.approverName || (directorId ? db.get('users', directorId)?.name || '' : '')
   return { pa, round1Assignments, teacherDeadline: active?.teacherDeadline || null, roundOpen: active?.status === 'open', signerName }
 }
 
 /** PA1 ของปีงบ (ไม่ระบุปี = ปีของรอบที่เปิดอยู่) */
 export const getPa = withLatency((userId, fiscalYear) => {
   const { pa, round1Assignments, teacherDeadline, roundOpen, signerName } = paContext(getMockDb(), userId, fiscalYear)
-  return { pa, round1Assignments, teacherDeadline, roundOpen, signerName }
+  // ครูไม่เห็นรายชื่อกรรมการ (อาจารย์ 18 ธ.ค.) · ส่งแค่ว่ากรรมการรอบ 1 เริ่มให้คะแนนแล้วหรือยัง
+  return { pa, round1Started: hasEvaluationStarted(round1Assignments), teacherDeadline, roundOpen, signerName }
 })
 
 const textOfEntries = (entries = []) => JSON.stringify(entries.map((e) => ENTRY_TEXT.map((k) => e[k] ?? '')))
@@ -158,7 +161,9 @@ export const submitPa = withLatency((userId, fiscalYear) => {
   if (!roundOpen || isPastDeadline(teacherDeadline)) throw new ApiError('FORBIDDEN', 'เลยวันปิดรับแล้ว ส่งไม่ได้')
   const missing = paProgress(pa).items.filter((i) => i.status !== 'done').map((i) => i.key)
   if (missing.length) throw new ApiError('VALIDATION', `ยังกรอกไม่ครบ ขาด ${missing.length} รายการ`, { missing })
-  const saved = db.update('paAgreements', pa.id, { status: 'submitted', submittedAt: new Date().toISOString() })
+  const directorId = db.get('committeeDefaults', 'default')?.directorId
+  const approverName = directorId ? db.get('users', directorId)?.name || '' : ''
+  const saved = db.update('paAgreements', pa.id, { status: 'submitted', submittedAt: new Date().toISOString(), approverName })
   const open = db.find('rounds', (r) => r.status === 'open' && r.fiscalYear === pa.fiscalYear)[0]
   if (open) pushNotification(userId, 'ส่ง PA1 แล้ว เริ่มประเมินตนเองในหน้าเลื่อนขั้นได้', `/me/salary/${open.id}`)
   return saved
@@ -236,7 +241,6 @@ export const submitSalary = withLatency((evaluationId) => {
 })
 
 // ---------- บทสรุปและการแชร์ ----------
-const CAPACITY_ORDER = ['director', 'deputy_academic', 'deputy_planning', 'deputy_resources', 'deputy_student_affairs', 'department_head', 'external', 'added']
 const newToken = () => `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`
 
 function shareFor(db, userId, roundId) {
@@ -257,16 +261,17 @@ function itemCommentsOf(db, pa, assignments) {
   }
   const order = (part, id) => (part === 'c1' ? pa.indicators.findIndex((i) => i.id === id) : part === 'c2' ? 1000 : 2000 + (c3Items.find((c) => c.id === id)?.order ?? 0))
   const out = []
-  assignments.forEach((a, i) => {
+  // ไม่ระบุว่ามาจากกรรมการคนไหน (อาจารย์ 18 ธ.ค.) · เรียงตามข้อ แล้วตามข้อความ
+  assignments.forEach((a) => {
     const push = (part, id, v) => {
       const text = String(v?.comment || '').trim()
-      if (text) out.push({ evaluatorIndex: i + 1, evaluatorName: db.get('users', a.evaluatorId)?.name || '', capacity: a.capacity, itemLabel: labelOf(part, id), text, sort: order(part, id) })
+      if (text) out.push({ itemLabel: labelOf(part, id), text, sort: order(part, id) })
     }
     for (const [id, v] of Object.entries(a.scores?.c1 || {})) push('c1', id, v)
     for (const [id, v] of Object.entries(a.scores?.c2 || {})) push('c2', id, v)
     for (const [id, v] of Object.entries(a.scores?.c3 || {})) push('c3', id, v)
   })
-  return out.sort((x, y) => x.sort - y.sort || x.evaluatorIndex - y.evaluatorIndex).map(({ sort, ...c }) => c)
+  return out.sort((x, y) => x.sort - y.sort || x.text.localeCompare(y.text, 'th')).map(({ sort, ...c }) => c)
 }
 
 /** ผลของรอบ: ตนเอง / ค่าเฉลี่ยผู้ประเมิน / ความเห็น / การแชร์ */
@@ -280,8 +285,7 @@ export const getSummary = withLatency((userId, roundId) => {
   if (!round) round = rounds.find((r) => evaluations.find((e) => e.roundId === r.id)?.status === 'completed') || rounds[0]
   const evaluation = evaluations.find((e) => e.roundId === round.id)
   const pa = db.get('paAgreements', evaluation.paId)
-  const assignments = db.find('assignments', (a) => a.evaluationId === evaluation.id)
-    .sort((a, b) => CAPACITY_ORDER.indexOf(a.capacity) - CAPACITY_ORDER.indexOf(b.capacity))
+  const assignments = sortByRole(db.find('assignments', (a) => a.evaluationId === evaluation.id))
   const confirmedAll = evaluation.status === 'completed' && assignments.length > 0 && assignments.every((a) => a.status === 'confirmed')
   const final = confirmedAll ? finalScoresOf(db, evaluation) : null
   const paSubmitted = pa?.status === 'submitted'
@@ -296,7 +300,7 @@ export const getSummary = withLatency((userId, roundId) => {
     grade: final ? gradeOf(final.total) : null,
     // บอกลำดับผู้ประเมิน + ชื่อ (ค่าตั้งต้น L5.1, L5.2)
     comments: confirmedAll
-      ? assignments.map((a, i) => ({ evaluatorIndex: i + 1, evaluatorName: db.get('users', a.evaluatorId)?.name || '', capacity: a.capacity, text: a.summaryComment || '' })).filter((c) => c.text)
+      ? assignments.map((a) => ({ text: String(a.summaryComment || '').trim() })).filter((c) => c.text).sort((x, y) => x.text.localeCompare(y.text, 'th'))
       : [],
     // ความเห็นรายข้อ ครูเห็นหลังผู้ประเมินยืนยันครบ (สเปก 7.3)
     itemComments: confirmedAll && pa ? itemCommentsOf(db, pa, assignments) : [],

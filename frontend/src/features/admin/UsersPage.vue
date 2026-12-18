@@ -4,7 +4,7 @@ import { useToast } from 'primevue/usetoast'
 import Button from 'primevue/button'
 import { IconPlus, IconFileImport, IconPencil, IconSearch } from '@tabler/icons-vue'
 import api from '@/api'
-import { ROLE_LABELS, STANDING_SHORT, CAPACITY_LABELS, USER_TYPE_LABELS, STATUS_LABELS } from '@/constants/labels'
+import { ROLE_LABELS, STANDING_SHORT, POSITION_LABELS, USER_TYPE_LABELS, STATUS_LABELS } from '@/constants/labels'
 import PageHeader from '@/components/PageHeader.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
@@ -109,7 +109,7 @@ const columns = [
         </template>
         <template #cell-dept="{ row }">
           <span class="block">{{ row.departmentName || '—' }}</span>
-          <span class="block text-xs text-2">{{ STANDING_SHORT[row.standing] || '' }}{{ row.positions.length ? ` · ${row.positions.map((p) => CAPACITY_LABELS[p]).join(', ')}` : '' }}</span>
+          <span class="block text-xs text-2">{{ STANDING_SHORT[row.standing] || '' }}{{ row.positions.length ? ` · ${row.positions.map((p) => POSITION_LABELS[p]).join(', ')}` : '' }}</span>
         </template>
         <template #cell-roles="{ row }"><span class="flex flex-wrap gap-1"><span v-for="r in row.roles" :key="r" class="badge">{{ ROLE_LABELS[r] }}</span></span></template>
         <template #cell-status="{ row }"><StatusBadge kind="account" :value="row.status" /></template>

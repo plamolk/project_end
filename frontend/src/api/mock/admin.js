@@ -6,7 +6,7 @@ import { averageScores } from '@/domain/scoring'
 import { scoresOf } from '@/domain/score-sheet'
 import { scoredItemsOf, groupOfItem, maxOfItem } from '@/domain/groups'
 import { gradeOf } from '@/domain/grade'
-import { POSITION_LABELS } from '@/constants/labels'
+import { sortByRole } from '@/domain/committee'
 import { usernameFromEmail } from '@/mocks/seed/credentials'
 
 const ROLES = ['admin', 'hr', 'teacher', 'evaluator']
@@ -25,7 +25,7 @@ export function audit(db, action, detail, actorId = 'u-admin') {
 }
 
 function positionsOf(db, userId) {
-  const list = db.find('leadership', (l) => l.userId === userId).map((l) => l.position)
+  const list = db.get('committeeDefaults', 'default')?.directorId === userId ? ['director'] : []
   if (db.find('departments', (d) => d.headUserId === userId).length) list.push('department_head')
   return list
 }
@@ -126,7 +126,6 @@ export const confirmImport = withLatency((rows) => {
 
 // ---------- แก้ไขคะแนน (บังคับเหตุผล มีประวัติ ไม่แจ้งเตือนคนที่ถูกแก้: ค่าตั้งต้น Q17) ----------
 const roundLabel = (r) => `${r.fiscalYear} รอบ ${r.number}`
-const CAPACITY_ORDER = ['director', 'deputy_academic', 'deputy_planning', 'deputy_resources', 'deputy_student_affairs', 'department_head', 'external', 'added']
 
 function itemsOf(db, pa) {
   const label = (i, component) => {
@@ -180,9 +179,8 @@ export const getScoreBoard = withLatency((roundId, teacherId) => {
   const base = { rounds: rounds.map((r) => ({ id: r.id, label: roundLabel(r) })), roundId: round.id, roundLabel: roundLabel(round), teachers }
   if (!ev) return { ...base, teacherId: null, rows: [], average: null, grade: null, items: [] }
   const pa = db.get('paAgreements', ev.paId)
-  const rows = db.find('assignments', (a) => a.evaluationId === ev.id)
-    .sort((a, b) => CAPACITY_ORDER.indexOf(a.capacity) - CAPACITY_ORDER.indexOf(b.capacity))
-    .map((a) => ({ assignmentId: a.id, evaluatorName: db.get('users', a.evaluatorId)?.name || '', capacity: a.capacity, status: a.status, scores: scoresOf(pa, a.scores), levels: a.scores }))
+  const rows = sortByRole(db.find('assignments', (a) => a.evaluationId === ev.id))
+    .map((a) => ({ assignmentId: a.id, evaluatorName: db.get('users', a.evaluatorId)?.name || '', role: a.role, external: db.get('users', a.evaluatorId)?.type === 'external', status: a.status, scores: scoresOf(pa, a.scores), levels: a.scores }))
   const average = finalOf(db, ev, pa)
   return { ...base, teacherId: ev.userId, evaluationId: ev.id, rows, average, grade: average ? gradeOf(average.total) : null, items: itemsOf(db, pa) }
 })
@@ -249,7 +247,7 @@ export const listScoreEdits = withLatency(({ roundId } = {}) => {
     .sort((x, y) => y.at.localeCompare(x.at))
 })
 
-// ---------- แผนก ผู้บริหาร สำรองข้อมูล ประวัติการใช้งาน ----------
+// ---------- แผนก สำรองข้อมูล ประวัติการใช้งาน ----------
 
 function ensureEvaluatorRole(db, userId) {
   const u = db.get('users', userId)
@@ -266,7 +264,6 @@ export const getOrg = withLatency(() => {
   return {
     departments: db.all('departments').map((d) => ({ ...d, headName: users.find((u) => u.id === d.headUserId)?.name || '', teacherCount: teachers.filter((t) => t.departmentId === d.id).length, members: teachers.filter((t) => t.departmentId === d.id).map((t) => ({ id: t.id, name: t.name })) })),
     unassignedTeachers: teachers.filter((t) => !t.departmentId).length,
-    leadership: db.all('leadership').map((l) => ({ ...l, userName: users.find((u) => u.id === l.userId)?.name || '' })),
     candidates: users.filter((u) => u.type === 'internal' && u.status !== 'disabled').map((u) => ({ id: u.id, name: u.name })),
     backup: db.get('backups', 'backup') || { lastAt: null, auto: true },
   }
@@ -294,17 +291,6 @@ export const saveDepartment = withLatency((dept) => {
   }
   const saved = db.insert('departments', { id: `d-${Date.now().toString(36)}`, name, headUserId: null })
   audit(db, 'department.create', `เพิ่มแผนก${saved.name}`)
-  return saved
-})
-
-export const saveLeadership = withLatency((position, userId) => {
-  const db = getMockDb()
-  const slot = db.get('leadership', position)
-  if (!slot) throw new ApiError('NOT_FOUND', 'ไม่พบตำแหน่งนี้')
-  if (userId && db.find('leadership', (l) => l.userId === userId && l.id !== position).length) throw new ApiError('VALIDATION', 'บุคคลนี้ดำรงตำแหน่งอื่นอยู่แล้ว')
-  const saved = db.update('leadership', position, { userId: userId || null })
-  if (userId) ensureEvaluatorRole(db, userId)
-  audit(db, 'leadership.set', `ตั้ง${db.get('users', userId)?.name || 'ว่าง'}ในตำแหน่ง${POSITION_LABELS[position] || position}`)
   return saved
 })
 

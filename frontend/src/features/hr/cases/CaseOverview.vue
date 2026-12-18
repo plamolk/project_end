@@ -1,5 +1,5 @@
 <script setup>
-import { CAPACITY_LABELS } from '@/constants/labels'
+import { roleText } from '@/domain/committee'
 import { formatScore, formatThaiDateTime } from '@/utils/format'
 import StatusBadge from '@/components/StatusBadge.vue'
 
@@ -47,7 +47,7 @@ defineProps({ data: { type: Object, required: true } })
           <tr v-for="e in data.evaluators" :key="e.assignmentId" data-test="case-evaluator-row" style="border-top: 1px solid var(--line)">
             <th scope="row" class="px-4 py-3 text-left font-normal">
               <span class="block">ผู้ประเมินคนที่ {{ e.index }} · {{ e.name }}</span>
-              <span class="block text-xs text-2">{{ CAPACITY_LABELS[e.capacity] }}</span>
+              <span class="block text-xs text-2">{{ roleText(e) }}</span>
             </th>
             <td class="px-4 py-3"><StatusBadge kind="assignment" :value="e.status" /></td>
             <td class="px-4 py-3 text-right num">{{ e.status === 'pending' ? '—' : formatScore(e.totals.c1) }}</td>

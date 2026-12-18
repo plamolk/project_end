@@ -5,7 +5,7 @@ import Dialog from 'primevue/dialog'
 import { IconSpeakerphone, IconInfoCircle } from '@tabler/icons-vue'
 import api from '@/api'
 import { useAuthStore } from '@/stores/auth'
-import { CAPACITY_LABELS } from '@/constants/labels'
+import { roleText } from '@/domain/committee'
 import { formatScore } from '@/utils/format'
 import PageHeader from '@/components/PageHeader.vue'
 import KpiCard from '@/components/KpiCard.vue'
@@ -107,7 +107,7 @@ const announced = computed(() => ['excellent', 'very_good'].map((key) => ({ key,
                 <thead><tr><th scope="col" class="py-2 text-left">ผู้ประเมิน</th><th scope="col" class="py-2 text-right">องค์ 1</th><th scope="col" class="py-2 text-right">องค์ 2</th><th scope="col" class="py-2 text-right">องค์ 3</th><th scope="col" class="py-2 text-right">รวม</th></tr></thead>
                 <tbody>
                   <tr v-for="(e, i) in row.evaluators" :key="i" style="border-top: 1px solid var(--line)">
-                    <td class="py-2">{{ e.name }} <span class="text-xs text-2">· {{ CAPACITY_LABELS[e.capacity] }}</span></td>
+                    <td class="py-2">{{ e.name }} <span class="text-xs text-2">· {{ roleText(e) }}</span></td>
                     <td class="py-2 text-right num">{{ formatScore(e.scores.c1) }}</td>
                     <td class="py-2 text-right num">{{ formatScore(e.scores.c2) }}</td>
                     <td class="py-2 text-right num">{{ formatScore(e.scores.c3) }}</td>

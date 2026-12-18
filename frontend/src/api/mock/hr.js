@@ -4,13 +4,13 @@ import { getMockDb } from './store'
 import { ApiError } from '../errors'
 import { pushNotification } from './notifications'
 import { audit } from './admin'
-import { supervisorsOf } from '@/mocks/seed/salary'
+import { sortByRole, isCommitteeComplete, committeeProblem, ROLE_ORDER } from '@/domain/committee'
 import { paProgress } from '@/domain/pa-progress'
 import { ratedCount, withAllItems, scoresOf } from '@/domain/score-sheet'
 import { c3ItemsOf, assignedItemOf, scoredItemsOf, groupOfItem, groupsProblem, GROUP_TYPE_LABELS } from '@/domain/groups'
 import { finalScoresOf } from './scores'
 import { GRADES, gradeOf } from '@/domain/grade'
-import { STANDING_SHORT } from '@/constants/labels'
+import { STANDING_SHORT, COMMITTEE_ROLE_LABELS } from '@/constants/labels'
 import { daysLeft, formatThaiDate } from '@/utils/format'
 import { LEVEL_DESCRIPTIONS_4, LEVEL_DESCRIPTIONS_C2 } from '@/mocks/seed/indicator-texts'
 
@@ -23,7 +23,7 @@ export const getRoundsOverview = withLatency(() => {
   const db = getMockDb()
   const rounds = db.all('rounds').sort(byRound).map((r) => ({ ...r, label: roundLabel(r) }))
   const openRound = rounds.find((r) => r.status === 'open') || null
-  const empty = { teachers: 0, paComplete: 0, salarySubmitted: 0, evaluatorsComplete: 0, confirmedAll: 0 }
+  const empty = { teachers: 0, paComplete: 0, salarySubmitted: 0, evaluatorsComplete: 0, confirmedAll: 0, committeeIncomplete: 0 }
   if (!openRound) return { openRound: null, rounds, daysLeft: null, counts: empty, rows: [] }
   const evaluations = db.find('salaryEvaluations', (e) => e.roundId === openRound.id)
   const rows = evaluations.map((ev) => {
@@ -43,7 +43,8 @@ export const getRoundsOverview = withLatency(() => {
       standingLabel: STANDING_SHORT[teacher.standing] || '',
       paProgress: { done: p.done, total: p.total },
       selfProgress: { done: self.c1, total: self.c1Total },
-      evaluators: assignments.map((a) => ({ assignmentId: a.id, userId: a.evaluatorId, name: db.get('users', a.evaluatorId)?.name || '', capacity: a.capacity, status: a.status })),
+      committeeComplete: isCommitteeComplete(assignments),
+      evaluators: sortByRole(assignments).map((a) => ({ assignmentId: a.id, userId: a.evaluatorId, name: db.get('users', a.evaluatorId)?.name || '', role: a.role, external: db.get('users', a.evaluatorId)?.type === 'external', status: a.status })),
     }
   }).sort((a, b) => a.teacher.name.localeCompare(b.teacher.name, 'th'))
   const count = (fn) => rows.filter(fn).length
@@ -57,6 +58,7 @@ export const getRoundsOverview = withLatency(() => {
       salarySubmitted: count((r) => SUBMITTED.includes(r.evaluationStatus)),
       evaluatorsComplete: count((r) => r.evaluators.length > 0 && r.evaluators.every((e) => e.status !== 'pending')),
       confirmedAll: count((r) => r.evaluationStatus === 'completed'),
+      committeeIncomplete: count((r) => !r.committeeComplete),
     },
     rows,
   }
@@ -90,7 +92,9 @@ function blankSelf(pa) {
   return self
 }
 
-/** เปิดรอบใหม่ · จับรายชื่อผู้บังคับบัญชา ณ วันเปิดรอบ */
+const blankAssignment = (evaluationId, evaluatorId, role) => ({ id: `as-${evaluationId}-${evaluatorId}`, evaluationId, evaluatorId, role, status: 'pending', scores: { c1: {}, c2: {}, c3: {} }, summaryComment: '', signatureUrl: '', confirmedAt: null })
+
+/** เปิดรอบใหม่ · ใส่ผู้อำนวยการเป็นประธานให้ครูทุกคน */
 export const openRound = withLatency(({ fiscalYear, number, teacherDeadline, evaluatorDeadline, standings }) => {
   const db = getMockDb()
   if (db.find('rounds', (r) => r.status === 'open').length) throw new ApiError('CONFLICT', 'มีรอบที่เปิดอยู่แล้ว ปิดรอบเดิมก่อนจึงเปิดรอบใหม่ได้')
@@ -102,17 +106,25 @@ export const openRound = withLatency(({ fiscalYear, number, teacherDeadline, eva
   if (!standings?.length) throw new ApiError('VALIDATION', 'เลือกวิทยฐานะที่เปิดอย่างน้อย 1 รายการ')
   const id = `${fy}-${n}`
   if (db.get('rounds', id)) throw new ApiError('CONFLICT', `มีรอบ ${fy} รอบ ${n} อยู่แล้ว`)
+  const directorId = db.get('committeeDefaults', 'default')?.directorId || null
+  if (!directorId) throw new ApiError('VALIDATION', 'ตั้งผู้อำนวยการในค่าเริ่มต้นกรรมการก่อนเปิดรอบ')
   const round = db.insert('rounds', { id, fiscalYear: fy, number: n, ...roundDates(fy, n), teacherDeadline, evaluatorDeadline, status: 'open', standings: [...standings] })
-  const departments = db.all('departments')
-  const leadership = db.all('leadership')
+  // รอบ 2: ใช้กรรมการชุดเดิมจากรอบ 1 ของปีงบเดียวกัน (README 3.3) · ข้ามบัญชีที่ถูกปิด
+  const round1 = n === 2 ? db.get('rounds', `${fy}-1`) : null
   const teachers = db.all('users').filter((u) => u.roles.includes('teacher') && u.status !== 'disabled' && standings.includes(u.standing))
   for (const user of teachers) {
     let pa = db.get('paAgreements', `pa-${user.id}-${fy}`)
     if (!pa) pa = db.insert('paAgreements', blankPa(db, user, fy))
     const evaluation = db.insert('salaryEvaluations', { id: `se-${user.id}-${id}`, userId: user.id, roundId: id, paId: pa.id, status: 'draft', submittedAt: null, self: blankSelf(pa) })
-    for (const sup of supervisorsOf(user, departments, leadership)) {
-      if (sup.evaluatorId === user.id) continue
-      db.insert('assignments', { id: `as-${evaluation.id}-${sup.evaluatorId}`, evaluationId: evaluation.id, evaluatorId: sup.evaluatorId, capacity: sup.capacity, status: 'pending', scores: { c1: {}, c2: {}, c3: {} }, summaryComment: '', signatureUrl: '', confirmedAt: null })
+    const previous = round1 ? db.find('assignments', (a) => a.evaluationId === `se-${user.id}-${round1.id}`) : []
+    if (previous.length) {
+      for (const a of previous) {
+        const person = db.get('users', a.evaluatorId)
+        if (person && person.status !== 'disabled' && person.id !== user.id) db.insert('assignments', blankAssignment(evaluation.id, a.evaluatorId, a.role))
+      }
+    } else if (directorId !== user.id) {
+      // ประธานเริ่มต้น = ผู้อำนวยการจากค่าเริ่มต้นกรรมการ · เลขานุการและกรรมการ งานบุคลากรตั้งเอง
+      db.insert('assignments', blankAssignment(evaluation.id, directorId, 'chair'))
     }
     pushNotification(user.id, `เปิดรอบประเมิน ${roundLabel(round)} แล้ว ครูปิดรับ ${teacherDeadline}`, '/me/rounds')
   }
@@ -139,6 +151,31 @@ export const extendRound = withLatency((id, { teacherDeadline, evaluatorDeadline
   return saved
 })
 
+// ---------- ค่าเริ่มต้นกรรมการ (README 6.6 · ออกแบบงานข้อ 3 หัวข้อ 5.2) ----------
+const canSit = (u) => u && u.status !== 'disabled' && (u.roles.includes('evaluator') || u.type === 'external')
+
+export const getCommitteeDefaults = withLatency(() => {
+  const db = getMockDb()
+  const directorId = db.get('committeeDefaults', 'default')?.directorId || null
+  return {
+    directorId,
+    directorName: directorId ? db.get('users', directorId)?.name || '' : '',
+    candidates: db.all('users').filter(canSit).map((u) => ({ id: u.id, name: u.name, type: u.type, org: u.org })),
+  }
+})
+
+/** ผู้อำนวยการ = ประธานเริ่มต้นของรอบที่เปิดหลังจากนี้ + ผู้เห็นชอบ PA1 ที่ส่งหลังจากนี้ */
+export const saveCommitteeDefaults = withLatency(({ directorId } = {}) => {
+  const db = getMockDb()
+  const user = directorId ? db.get('users', directorId) : null
+  if (!canSit(user)) throw new ApiError('VALIDATION', 'เลือกผู้อำนวยการจากผู้ที่เป็นกรรมการได้')
+  const row = db.get('committeeDefaults', 'default')
+  if (row) db.update('committeeDefaults', 'default', { directorId })
+  else db.insert('committeeDefaults', { id: 'default', directorId })
+  audit(db, 'committee.defaults', `ตั้ง${user.name}เป็นผู้อำนวยการในค่าเริ่มต้นกรรมการ`, 'u-hr')
+  return { directorId }
+})
+
 /** คนที่เพิ่มเป็นผู้ประเมินได้: มีบทบาทผู้ประเมินหรือเป็นบุคคลภายนอก ไม่ใช่ตัวครู และยังไม่อยู่ในเคสนี้ */
 export const listEvaluatorCandidates = withLatency((evaluationId) => {
   const db = getMockDb()
@@ -150,21 +187,79 @@ export const listEvaluatorCandidates = withLatency((evaluationId) => {
     .map((u) => ({ id: u.id, name: u.name, type: u.type, org: u.org }))
 })
 
-export const addEvaluator = withLatency((evaluationId, userId) => {
-  const db = getMockDb()
-  const ev = db.get('salaryEvaluations', evaluationId)
-  if (!ev) throw new ApiError('NOT_FOUND', 'ไม่พบแบบประเมินนี้')
+/** คนที่เลือกเป็นกรรมการของเคสได้ (ไม่ใช่ตัวครู · มีบทบาทผู้ประเมินหรือเป็นบุคคลภายนอก · ยังไม่อยู่ในเคส) */
+function checkCandidate(db, ev, userId, { ignoreAssignmentId = null } = {}) {
   if (ev.userId === userId) throw new ApiError('VALIDATION', 'ครูประเมินตนเองในฐานะผู้ประเมินไม่ได้')
   const user = db.get('users', userId)
   if (!user || user.status === 'disabled') throw new ApiError('VALIDATION', 'ไม่พบผู้ใช้นี้ หรือบัญชีถูกปิดแล้ว')
   if (!user.roles.includes('evaluator') && user.type !== 'external') throw new ApiError('VALIDATION', 'บุคคลนี้ยังไม่มีบทบาทผู้ประเมิน ให้แอดมินเพิ่มบทบาทก่อน')
-  if (db.find('assignments', (a) => a.evaluationId === evaluationId && a.evaluatorId === userId).length) throw new ApiError('VALIDATION', 'มีผู้ประเมินคนนี้อยู่แล้ว')
+  if (db.find('assignments', (a) => a.evaluationId === ev.id && a.evaluatorId === userId && a.id !== ignoreAssignmentId).length) throw new ApiError('VALIDATION', 'มีกรรมการคนนี้อยู่แล้ว')
   if (ev.status === 'completed') throw new ApiError('CONFLICT', 'แบบนี้ประเมินครบแล้ว เพิ่มผู้ประเมินไม่ได้')
-  audit(db, 'assignment.add', `เพิ่ม${user.name}เป็นผู้ประเมินของ${db.get('users', ev.userId)?.name || ''}`, 'u-hr')
-  return db.insert('assignments', {
-    id: `as-${evaluationId}-${userId}`, evaluationId, evaluatorId: userId, capacity: user.type === 'external' ? 'external' : 'added',
-    status: 'pending', scores: { c1: {}, c2: {}, c3: {} }, summaryComment: '', signatureUrl: '', confirmedAt: null,
-  })
+  return user
+}
+
+const SLOT_TAKEN = { chair: 'มีประธานแล้ว ใช้ปุ่มเปลี่ยนแทน', secretary: 'มีเลขานุการแล้ว ใช้ปุ่มเปลี่ยนแทน' }
+
+/** เพิ่มกรรมการในบทบาทที่เลือก · ประธานและเลขานุการมีได้คนเดียว (README 3.3) */
+export const addEvaluator = withLatency((evaluationId, userId, role = 'member') => {
+  const db = getMockDb()
+  const ev = db.get('salaryEvaluations', evaluationId)
+  if (!ev) throw new ApiError('NOT_FOUND', 'ไม่พบแบบประเมินนี้')
+  if (!ROLE_ORDER.includes(role)) throw new ApiError('VALIDATION', 'บทบาทไม่ถูกต้อง')
+  const user = checkCandidate(db, ev, userId)
+  if (SLOT_TAKEN[role] && db.find('assignments', (a) => a.evaluationId === evaluationId && a.role === role).length) throw new ApiError('VALIDATION', SLOT_TAKEN[role])
+  audit(db, 'assignment.add', `ตั้ง${user.name}เป็น${COMMITTEE_ROLE_LABELS[role]}ของ${db.get('users', ev.userId)?.name || ''}`, 'u-hr')
+  return db.insert('assignments', blankAssignment(evaluationId, userId, role))
+})
+
+/** เปลี่ยนคนในตำแหน่งเดิม (บทบาทเดิม) ได้เฉพาะคนที่ยังไม่เริ่มให้คะแนน */
+export const replaceEvaluator = withLatency((assignmentId, userId) => {
+  const db = getMockDb()
+  const a = db.get('assignments', assignmentId)
+  if (!a) throw new ApiError('NOT_FOUND', 'ไม่พบกรรมการคนนี้ในเคส')
+  if (a.status !== 'pending') throw new ApiError('CONFLICT', 'กรรมการคนนี้เริ่มให้คะแนนแล้ว เปลี่ยนไม่ได้')
+  const ev = db.get('salaryEvaluations', a.evaluationId)
+  const user = checkCandidate(db, ev, userId, { ignoreAssignmentId: a.id })
+  if (a.evaluatorId === userId) return a
+  db.remove('assignments', a.id)
+  const saved = db.insert('assignments', blankAssignment(ev.id, userId, a.role))
+  audit(db, 'assignment.replace', `เปลี่ยน${COMMITTEE_ROLE_LABELS[a.role]}ของ${db.get('users', ev.userId)?.name || ''} จาก${db.get('users', a.evaluatorId)?.name || ''}เป็น${user.name}`, 'u-hr')
+  return saved
+})
+
+/** ตั้งกรรมการชุดเดียวให้ครูหลายคน (README 3.3) · แทนกรรมการเดิมทั้งชุด · ข้ามเคสที่เริ่มแล้ว/ประเมินครบ/ครูอยู่ในชุด */
+export const setCommittee = withLatency((evaluationIds = [], { chairId = '', secretaryId = '', memberIds = [] } = {}) => {
+  const db = getMockDb()
+  const members = [
+    ...(chairId ? [{ userId: chairId, role: 'chair' }] : []),
+    ...(secretaryId ? [{ userId: secretaryId, role: 'secretary' }] : []),
+    ...memberIds.filter(Boolean).map((userId) => ({ userId, role: 'member' })),
+  ]
+  const problem = committeeProblem(members)
+  if (problem) throw new ApiError('VALIDATION', problem)
+  for (const m of members) {
+    const user = db.get('users', m.userId)
+    if (!user || user.status === 'disabled') throw new ApiError('VALIDATION', 'ไม่พบผู้ใช้นี้ หรือบัญชีถูกปิดแล้ว')
+    if (!user.roles.includes('evaluator') && user.type !== 'external') throw new ApiError('VALIDATION', 'บุคคลนี้ยังไม่มีบทบาทผู้ประเมิน ให้แอดมินเพิ่มบทบาทก่อน')
+  }
+  const applied = []
+  const skipped = []
+  for (const evaluationId of evaluationIds) {
+    const ev = db.get('salaryEvaluations', evaluationId)
+    if (!ev) continue
+    const teacherName = db.get('users', ev.userId)?.name || ''
+    const current = db.find('assignments', (a) => a.evaluationId === ev.id)
+    let reason = ''
+    if (ev.status === 'completed') reason = 'ประเมินครบแล้ว'
+    else if (current.some((a) => a.status !== 'pending')) reason = 'กรรมการเริ่มให้คะแนนแล้ว'
+    else if (members.some((m) => m.userId === ev.userId)) reason = 'ครูอยู่ในชุดกรรมการเอง'
+    if (reason) { skipped.push({ evaluationId, teacherName, reason }); continue }
+    current.forEach((a) => db.remove('assignments', a.id))
+    members.forEach((m) => db.insert('assignments', blankAssignment(ev.id, m.userId, m.role)))
+    applied.push(evaluationId)
+  }
+  audit(db, 'committee.bulk', `ตั้งกรรมการให้ ${applied.length} คน · ข้าม ${skipped.length} คน`, 'u-hr')
+  return { applied, skipped }
 })
 
 export const removeEvaluator = withLatency((assignmentId) => {
@@ -173,10 +268,10 @@ export const removeEvaluator = withLatency((assignmentId) => {
   if (!a) throw new ApiError('NOT_FOUND', 'ไม่พบผู้ประเมินคนนี้ในเคส')
   if (a.status !== 'pending') throw new ApiError('CONFLICT', 'ผู้ประเมินคนนี้เริ่มให้คะแนนแล้ว ลบไม่ได้')
   db.remove('assignments', assignmentId)
-  // คนที่เหลือยืนยันครบแล้ว → แบบของครูเสร็จ (เหมือนตอนผู้ประเมินคนสุดท้ายกดยืนยัน)
+  // คนที่เหลือครบ 3 บทบาทและยืนยันครบแล้ว → แบบของครูเสร็จ (เหมือนตอนผู้ประเมินคนสุดท้ายกดยืนยัน)
   const ev = db.get('salaryEvaluations', a.evaluationId)
   const rest = db.find('assignments', (x) => x.evaluationId === a.evaluationId)
-  if (ev && ev.status !== 'completed' && rest.length && rest.every((x) => x.status === 'confirmed')) {
+  if (ev && ev.status !== 'completed' && isCommitteeComplete(rest) && rest.every((x) => x.status === 'confirmed')) {
     db.update('salaryEvaluations', ev.id, { status: 'completed' })
     const round = db.get('rounds', ev.roundId)
     pushNotification(ev.userId, `ผลประเมินปีงบ ${roundLabel(round)} ประเมินครบแล้ว ดูบทสรุปได้`, `/me/summary?round=${round.id}`)
@@ -219,7 +314,7 @@ export const getSummary = withLatency((roundId, departmentId) => {
         scores: final,
         grade: final ? gradeOf(final.total) : null,
         selfTotal: pa?.status === 'submitted' ? scoresOf(pa, ev.self).total : null,
-        evaluators: confirmed.map((a) => ({ name: db.get('users', a.evaluatorId)?.name || '', capacity: a.capacity, scores: scoresOf(pa, a.scores) })),
+        evaluators: sortByRole(confirmed).map((a) => ({ name: db.get('users', a.evaluatorId)?.name || '', role: a.role, external: db.get('users', a.evaluatorId)?.type === 'external', scores: scoresOf(pa, a.scores) })),
       }
     })
     .filter((r) => !departmentId || r.departmentId === departmentId)
@@ -337,8 +432,6 @@ export const saveGroups = withLatency((standing, groups) => {
 })
 
 // ---------- ข้อมูลการประเมินรายคน (งานบุคลากรและแอดมินดูได้อย่างเดียว: ขอบเขต 8.7.5) ----------
-const CASE_CAPACITY_ORDER = ['director', 'deputy_academic', 'deputy_planning', 'deputy_resources', 'deputy_student_affairs', 'department_head', 'external', 'added']
-
 /** PA1 หลักฐานทั้งหมด ประเมินตนเอง และคะแนนของผู้ประเมินทุกคนของครู 1 คนใน 1 รอบ */
 export const getCase = withLatency((evaluationId) => {
   const db = getMockDb()
@@ -349,11 +442,10 @@ export const getCase = withLatency((evaluationId) => {
   const pa = db.get('paAgreements', ev.paId)
   const dept = teacher.departmentId ? db.get('departments', teacher.departmentId) : null
   const c3Items = c3ItemsOf(pa)
-  const evaluators = db.find('assignments', (a) => a.evaluationId === ev.id)
-    .sort((a, b) => CASE_CAPACITY_ORDER.indexOf(a.capacity) - CASE_CAPACITY_ORDER.indexOf(b.capacity))
+  const evaluators = sortByRole(db.find('assignments', (a) => a.evaluationId === ev.id))
     .map((a, i) => {
       const levels = withAllItems(pa, a.scores)
-      return { assignmentId: a.id, index: i + 1, name: db.get('users', a.evaluatorId)?.name || '', capacity: a.capacity, status: a.status, confirmedAt: a.confirmedAt, summaryComment: a.summaryComment || '', levels, totals: scoresOf(pa, levels) }
+      return { assignmentId: a.id, index: i + 1, name: db.get('users', a.evaluatorId)?.name || '', role: a.role, external: db.get('users', a.evaluatorId)?.type === 'external', status: a.status, confirmedAt: a.confirmedAt, summaryComment: a.summaryComment || '', levels, totals: scoresOf(pa, levels) }
     })
   const confirmed = evaluators.filter((e) => e.status === 'confirmed')
   const average = confirmed.length ? finalScoresOf(db, ev) : null

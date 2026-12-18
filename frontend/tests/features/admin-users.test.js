@@ -73,7 +73,7 @@ test('department head shows the position as a read-only badge', async () => {
   await rows(wrapper)[0].find('[data-test=edit-user]').trigger('click')
   await flushPromises()
   expect(drawer().textContent).toContain('หัวหน้าแผนก')
-  expect(drawer().textContent).toContain('ตั้งที่หน้าแผนก ผู้บริหาร และระบบ')
+  expect(drawer().textContent).toContain('หัวหน้าแผนกตั้งที่หน้าแผนกและระบบ')
 })
 
 test('import adds the 4 valid rows', async () => {

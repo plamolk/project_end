@@ -6,6 +6,7 @@ import { scoreSheet } from '@/domain/score-sheet'
 import { gradeOf, GRADES } from '@/domain/grade'
 import { PENDING_TEXT } from '@/mocks/seed/indicator-texts'
 import { EXPECTED_LEVEL } from '@/constants/expected-level'
+import { ROLE_ORDER, isCommitteeComplete } from '@/domain/committee'
 
 const s = buildSeed()
 const userOf = (key) => s.users.find((u) => u.id === DEMO_ACCOUNTS[key])
@@ -99,7 +100,7 @@ test('teacher-a 2569-2 self total 92', () => {
 
 test('deputy academic gave component 3 item 1 level 3 to teacher-a in 2569-2 (score-edit demo)', () => {
   const ev = s.salaryEvaluations.find((e) => e.userId === DEMO_ACCOUNTS['teacher-a'] && e.roundId === '2569-2')
-  const dep = s.leadership.find((l) => l.position === 'deputy_academic').userId
+  const dep = 'u-dep1'
   const a = s.assignments.find((x) => x.evaluationId === ev.id && x.evaluatorId === dep)
   const pa = s.paAgreements.find((p) => p.id === ev.paId)
   expect(a.scores.c3[`${pa.standing}:conduct:1`].level).toBe(3)
@@ -155,4 +156,39 @@ test('every user has one credentials row; only u-t12 must change password', () =
   expect(s.credentials.find((c) => c.id === 'u-t12').twoFactorEnabled).toBe(false)
   expect(new Set(s.credentials.map((c) => c.username)).size).toBe(s.credentials.length)
   s.users.forEach((u) => { expect(u).not.toHaveProperty('hash'); expect(u).not.toHaveProperty('passwordHash') })
+})
+
+const caseOf = (uid, roundId) => s.assignments.filter((a) => a.evaluationId === `se-${uid}-${roundId}`)
+
+test('every assignment has a committee role and no capacity', () => {
+  for (const a of s.assignments) {
+    expect(ROLE_ORDER).toContain(a.role)
+    expect('capacity' in a).toBe(false)
+  }
+})
+
+test('closed-round committees keep 6 people with u-dir chair and u-dep1 secretary', () => {
+  const list = caseOf('u-t01', '2569-2')
+  expect(list).toHaveLength(6)
+  expect(list.find((a) => a.role === 'chair').evaluatorId).toBe('u-dir')
+  expect(list.find((a) => a.role === 'secretary').evaluatorId).toBe('u-dep1')
+  expect(list.filter((a) => a.role === 'member')).toHaveLength(4)
+})
+
+test('open round: u-t09 and u-t12 have only a chair; everyone else has a full committee', () => {
+  const open = s.salaryEvaluations.filter((e) => e.roundId === '2570-1')
+  for (const ev of open) {
+    const list = s.assignments.filter((a) => a.evaluationId === ev.id)
+    if (['u-t09', 'u-t12'].includes(ev.userId)) {
+      expect(list.map((a) => [a.evaluatorId, a.role])).toEqual([['u-dir', 'chair']])
+    } else {
+      expect(isCommitteeComplete(list)).toBe(true)
+      expect(list.find((a) => a.role === 'chair').evaluatorId).toBe('u-dir')
+    }
+  }
+})
+
+test('committee defaults director is u-dir and there is no leadership collection', () => {
+  expect(s.committeeDefaults).toEqual([{ id: 'default', directorId: 'u-dir' }])
+  expect(s.leadership).toBeUndefined()
 })

@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import Drawer from 'primevue/drawer'
 import Button from 'primevue/button'
 import { useConfirm } from 'primevue/useconfirm'
-import { ROLE_LABELS, ROLE_DESCRIPTIONS, STANDING_LABELS, STANDING_ORDER, CAPACITY_LABELS, USER_TYPE_LABELS } from '@/constants/labels'
+import { ROLE_LABELS, ROLE_DESCRIPTIONS, STANDING_LABELS, STANDING_ORDER, POSITION_LABELS, USER_TYPE_LABELS } from '@/constants/labels'
 import StatusBadge from '@/components/StatusBadge.vue'
 import api from '@/api'
 import AccountResetActions from '@/features/hr/accounts/AccountResetActions.vue'
@@ -77,9 +77,9 @@ function askDisable() {
 
       <div v-if="!isNew" class="field">
         <span>ตำแหน่ง</span>
-        <span v-if="form.positions?.length" class="flex flex-wrap gap-1"><span v-for="p in form.positions" :key="p" class="badge">{{ CAPACITY_LABELS[p] }}</span></span>
+        <span v-if="form.positions?.length" class="flex flex-wrap gap-1"><span v-for="p in form.positions" :key="p" class="badge">{{ POSITION_LABELS[p] }}</span></span>
         <span v-else class="text-sm text-2">ไม่มีตำแหน่ง</span>
-        <small class="text-2">ตำแหน่งหัวหน้าแผนกและผู้บริหารตั้งที่หน้าแผนก ผู้บริหาร และระบบ</small>
+        <small class="text-2">หัวหน้าแผนกตั้งที่หน้าแผนกและระบบ · ผู้อำนวยการตั้งที่หน้าค่าเริ่มต้นกรรมการของงานบุคลากร</small>
       </div>
       <div v-if="!isNew && account" class="field" data-test="user-account">
         <span>การเข้าสู่ระบบ</span>

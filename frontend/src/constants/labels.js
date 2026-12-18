@@ -30,21 +30,12 @@ export const ROLE_DESCRIPTIONS = Object.freeze({
   evaluator: 'ให้คะแนนครูที่ได้รับมอบหมาย',
 })
 
+/** บทบาทกรรมการ (README 3.3) · ROLE_LABELS ใช้กับบทบาทบัญชีแล้ว */
+export const COMMITTEE_ROLE_LABELS = Object.freeze({ chair: 'ประธาน', secretary: 'เลขานุการ', member: 'กรรมการ' })
+
 export const POSITION_LABELS = Object.freeze({
   director: 'ผู้อำนวยการ',
-  deputy_academic: 'รองผู้อำนวยการฝ่ายวิชาการ',
-  deputy_planning: 'รองผู้อำนวยการฝ่ายแผนงานและความร่วมมือ',
-  deputy_resources: 'รองผู้อำนวยการฝ่ายบริหารทรัพยากร',
-  deputy_student_affairs: 'รองผู้อำนวยการฝ่ายพัฒนากิจการนักเรียนนักศึกษา',
   department_head: 'หัวหน้าแผนก',
-})
-
-export const LEADERSHIP_POSITIONS = Object.freeze(['director', 'deputy_academic', 'deputy_planning', 'deputy_resources', 'deputy_student_affairs'])
-
-export const CAPACITY_LABELS = Object.freeze({
-  ...POSITION_LABELS,
-  external: 'ผู้ประเมินภายนอก',
-  added: 'ผู้ประเมินที่งานบุคลากรเพิ่ม',
 })
 
 export const STATUS_LABELS = Object.freeze({

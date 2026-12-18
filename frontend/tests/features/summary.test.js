@@ -6,7 +6,7 @@ import api from '@/api'
 
 beforeEach(() => mockMatchMedia({ '(min-width: 1024px)': true }))
 
-test('teacher-a 2569-2: totals 92.00 · 85.71 · 100, grade ดีมาก, comment from evaluator 2', async () => {
+test('teacher-a 2569-2: totals 92.00 · 85.71 · 100, grade ดีมาก, comments without committee names', async () => {
   const { wrapper } = await mountPage({ route: '/me/summary?round=2569-2', accountKey: 'teacher-a' })
   await flushPromises()
   const total = wrapper.find('[data-test=row-total]').text()
@@ -16,9 +16,9 @@ test('teacher-a 2569-2: totals 92.00 · 85.71 · 100, grade ดีมาก, com
   expect(wrapper.find('[data-test=final-grade]').text()).toContain('ดีมาก')
   expect(wrapper.text()).toContain('ผู้ประเมิน (เฉลี่ย 6 คน)')
   const comments = wrapper.find('[data-test=comments]').text()
-  expect(comments).toContain('ผู้ประเมินคนที่ 2')
-  expect(comments).toContain('รองฯ วิชาการ สมมติ')
   expect(comments).toContain('ควรเพิ่มหลักฐานผลลัพธ์ผู้เรียนในข้อ 1.6')
+  expect(comments).not.toContain('รองฯ วิชาการ สมมติ')
+  expect(wrapper.text()).not.toContain('ผู้ประเมินคนที่')
 })
 
 test('without ?round the latest round with results is shown', async () => {
@@ -103,7 +103,7 @@ test('[final review] teacher sees per-item evaluator comments after all evaluato
   const block = wrapper.find('[data-test=item-comments]')
   expect(block.exists()).toBe(true)
   expect(block.text()).toContain('ตัวชี้วัด 1.6')
-  expect(block.text()).toContain('ผู้ประเมินคนที่ 2')
+  expect(block.text()).not.toContain('ผู้ประเมินคนที่')
   expect(block.text()).toContain('ควรเพิ่มหลักฐานผลลัพธ์ผู้เรียนในข้อ 1.6')
 })
 

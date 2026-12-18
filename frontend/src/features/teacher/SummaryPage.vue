@@ -6,7 +6,6 @@ import Select from 'primevue/select'
 import { IconMessage, IconInfoCircle } from '@tabler/icons-vue'
 import api from '@/api'
 import { useAuthStore } from '@/stores/auth'
-import { CAPACITY_LABELS } from '@/constants/labels'
 import { formatScore } from '@/utils/format'
 import PageHeader from '@/components/PageHeader.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
@@ -101,14 +100,11 @@ const breadcrumb = [{ label: 'รอบประเมินของฉัน',
         <ResultTable :self="data.self" :evaluators="data.evaluators" />
 
         <div v-if="data.evaluators" data-test="comments" class="mt-4">
-          <h3 class="font-semibold mb-2">ความเห็นผู้ประเมิน</h3>
+          <h3 class="font-semibold mb-2">ความเห็นของกรรมการ</h3>
           <ul v-if="data.comments.length" class="m-0 p-0 list-none card">
-            <li v-for="c in data.comments" :key="c.evaluatorIndex" class="comment">
+            <li v-for="(c, i) in data.comments" :key="i" class="comment">
               <IconMessage :size="18" class="shrink-0 mt-0.5 text-3" aria-hidden="true" />
-              <div>
-                <p class="text-sm font-semibold">ผู้ประเมินคนที่ {{ c.evaluatorIndex }} <span class="font-normal text-2">· {{ c.evaluatorName }} ({{ CAPACITY_LABELS[c.capacity] }})</span></p>
-                <p>{{ c.text }}</p>
-              </div>
+              <p>{{ c.text }}</p>
             </li>
           </ul>
           <p v-else class="card p-4 text-sm text-2">ไม่มีความเห็นเพิ่มเติม</p>
@@ -119,7 +115,6 @@ const breadcrumb = [{ label: 'รอบประเมินของฉัน',
                 <IconMessage :size="18" class="shrink-0 mt-0.5 text-3" aria-hidden="true" />
                 <div>
                   <p class="text-sm font-semibold">{{ c.itemLabel }}</p>
-                  <p class="text-xs text-2">ผู้ประเมินคนที่ {{ c.evaluatorIndex }} · {{ c.evaluatorName }} ({{ CAPACITY_LABELS[c.capacity] }})</p>
                   <p class="mt-1">{{ c.text }}</p>
                 </div>
               </li>

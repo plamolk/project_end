@@ -12,7 +12,8 @@ import { useSubmitOnce } from '@/composables/useSubmitOnce'
 import { scoresOf, ratedCount } from '@/domain/score-sheet'
 import { maxOfItem, typeOfItem, levelLabel } from '@/domain/groups'
 import { gradeOf } from '@/domain/grade'
-import { AREA_LABELS, CAPACITY_LABELS, COMPONENT_LABELS } from '@/constants/labels'
+import { AREA_LABELS, COMPONENT_LABELS } from '@/constants/labels'
+import { roleText } from '@/domain/committee'
 import { formatThaiDateTime } from '@/utils/format'
 import PageHeader from '@/components/PageHeader.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
@@ -177,7 +178,7 @@ const breadcrumb = computed(() => [{ label: 'ครูที่ต้องป�
 const subtitle = computed(() => {
   const d = data.value
   if (!d) return ''
-  return [d.teacher.departmentName && `แผนก${d.teacher.departmentName}`, d.teacher.standingLabel, `ปีงบ ${d.round.label}`, `ฐานะของคุณ: ${CAPACITY_LABELS[d.assignment.capacity]}`].filter(Boolean).join(' · ')
+  return [d.teacher.departmentName && `แผนก${d.teacher.departmentName}`, d.teacher.standingLabel, `ปีงบ ${d.round.label}`, `บทบาทของคุณ: ${roleText(d.assignment)}`].filter(Boolean).join(' · ')
 })
 </script>
 

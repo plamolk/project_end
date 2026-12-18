@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import Button from 'primevue/button'
 import { IconArrowRight } from '@tabler/icons-vue'
 import api from '@/api'
-import { CAPACITY_LABELS } from '@/constants/labels'
+import { roleText } from '@/domain/committee'
 import { formatScore } from '@/utils/format'
 
 const props = defineProps({
@@ -62,7 +62,7 @@ function submit() {
   <form class="card p-5 sm:p-6 flex flex-col gap-4" style="border-color: var(--brand-600)" @submit.prevent="submit">
     <div>
       <p class="text-sm text-2">แก้คะแนนของผู้ประเมิน</p>
-      <h3 class="text-lg font-semibold">{{ row.evaluatorName }} <span class="text-sm font-normal text-2">· {{ CAPACITY_LABELS[row.capacity] }}</span></h3>
+      <h3 class="text-lg font-semibold">{{ row.evaluatorName }} <span class="text-sm font-normal text-2">· {{ roleText(row) }}</span></h3>
     </div>
     <label class="field"><span>รายการที่จะแก้</span>
       <select v-model="itemRef" data-test="edit-item" class="text-input">

@@ -18,6 +18,7 @@ import HrSummaryPage from '@/features/hr/SummaryPage.vue'
 import HrIndicatorsPage from '@/features/hr/IndicatorsPage.vue'
 import HrCasePage from '@/features/hr/CasePage.vue'
 import HrAccountsPage from '@/features/hr/AccountsPage.vue'
+import HrCommitteeDefaultsPage from '@/features/hr/CommitteeDefaultsPage.vue'
 import AdminUsersPage from '@/features/admin/UsersPage.vue'
 import AdminScoreEditsPage from '@/features/admin/ScoreEditsPage.vue'
 import AdminOrgPage from '@/features/admin/OrgPage.vue'
@@ -49,12 +50,13 @@ export const routes = [
   { path: '/hr/rounds', name: 'hr-rounds', component: HrRoundsPage, meta: { layout: 'app', ...HR, title: 'รอบประเมินและติดตามสถานะ' } },
   { path: '/hr/summary', name: 'hr-summary', component: HrSummaryPage, meta: { layout: 'app', ...HR, title: 'สรุปคะแนนรวม' } },
   { path: '/hr/indicators', name: 'hr-indicators', component: HrIndicatorsPage, meta: { layout: 'app', ...HR, title: 'คลังตัวชี้วัดตามวิทยฐานะ' } },
+  { path: '/hr/committee', name: 'hr-committee', component: HrCommitteeDefaultsPage, meta: { layout: 'app', ...HR, title: 'ค่าเริ่มต้นกรรมการ' } },
   { path: '/hr/accounts', name: 'hr-accounts', component: HrAccountsPage, meta: { layout: 'app', roles: ['hr'], title: 'บัญชีผู้ใช้และรหัสผ่าน' } },
   { path: '/hr/cases/:evaluationId/:itemKey?', name: 'hr-case', component: HrCasePage, meta: { layout: 'app', ...HR, title: 'ข้อมูลการประเมินรายคน' } },
 
   { path: '/admin/users', name: 'admin-users', component: AdminUsersPage, meta: { layout: 'app', roles: ADMIN, title: 'ผู้ใช้และบทบาท' } },
   { path: '/admin/score-edits', name: 'admin-score-edits', component: AdminScoreEditsPage, meta: { layout: 'app', roles: ADMIN, title: 'แก้ไขคะแนนและประวัติ' } },
-  { path: '/admin/org', name: 'admin-org', component: AdminOrgPage, meta: { layout: 'app', roles: ADMIN, title: 'แผนก ผู้บริหาร และระบบ' } },
+  { path: '/admin/org', name: 'admin-org', component: AdminOrgPage, meta: { layout: 'app', roles: ADMIN, title: 'แผนกและระบบ' } },
 
   { path: '/share/:token', name: 'share', component: SharePage, meta: { layout: 'public', title: 'บทสรุปผลการประเมิน' } },
   { path: '/403', name: 'forbidden', component: ForbiddenPage, meta: { layout: 'app', title: 'ไม่มีสิทธิ์' } },

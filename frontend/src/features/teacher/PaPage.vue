@@ -8,7 +8,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useBreakpoint } from '@/composables/useBreakpoint'
 import { useAutosave } from '@/composables/useAutosave'
 import { paProgress } from '@/domain/pa-progress'
-import { isPaTextLocked, isPastDeadline } from '@/domain/status'
+import { isPastDeadline } from '@/domain/status'
 import { AREA_LABELS } from '@/constants/labels'
 import PageHeader from '@/components/PageHeader.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
@@ -56,7 +56,7 @@ function pick(obj, keys) {
   return Object.fromEntries(keys.map((k) => [k, obj[k]]))
 }
 
-const lockedText = computed(() => Boolean(draft.value && ctx.value && isPaTextLocked(draft.value, ctx.value.round1Assignments)))
+const lockedText = computed(() => Boolean(draft.value?.status === 'submitted' && ctx.value?.round1Started))
 const readonly = computed(() => Boolean(ctx.value && (!ctx.value.roundOpen || isPastDeadline(ctx.value.teacherDeadline))))
 
 const progress = computed(() => (draft.value ? paProgress(draft.value) : { done: 0, total: 0, items: [] }))

@@ -7,6 +7,7 @@ import { c3ItemsOf, assignedItemOf } from '@/domain/groups'
 import { STANDING_SHORT, STANDING_LABELS } from '@/constants/labels'
 import { evidenceForRound, isPastDeadline } from '@/domain/status'
 import { pushNotification } from './notifications'
+import { isCommitteeComplete } from '@/domain/committee'
 import { LEVEL_DESCRIPTIONS_4, LEVEL_DESCRIPTIONS_C2 } from '@/mocks/seed/indicator-texts'
 
 const roundLabel = (r) => `${r.fiscalYear} รอบ ${r.number}`
@@ -30,7 +31,9 @@ export const getQueue = withLatency((userId, roundId) => {
         teacher: { id: teacher.id, name: teacher.name },
         departmentName: dept?.name || '',
         standingLabel: STANDING_SHORT[teacher.standing] || '',
-        capacity: a.capacity,
+        role: a.role,
+        external: db.get('users', a.evaluatorId)?.type === 'external',
+        committeeComplete: isCommitteeComplete(db.find('assignments', (x) => x.evaluationId === a.evaluationId)),
         teacherSubmitted: TEACHER_SUBMITTED.includes(ev.status),
         status: a.status,
         progress: { done: r.c1 + r.c2 + r.c3, total: r.c1Total + r.c2Total + r.c3Total },
@@ -51,6 +54,8 @@ function caseContext(db, userId, assignmentId) {
   const assignment = db.get('assignments', assignmentId)
   if (!assignment) throw new ApiError('NOT_FOUND', 'ไม่พบเคสนี้')
   if (userId && assignment.evaluatorId !== userId) throw new ApiError('FORBIDDEN', 'ไม่มีสิทธิ์เข้าเคสนี้')
+  // ด่านกรรมการไม่ครบ 3 บทบาท (README 3.3): ยังเปิดเคส บันทึก หรือยืนยันไม่ได้
+  if (!isCommitteeComplete(db.find('assignments', (a) => a.evaluationId === assignment.evaluationId))) throw new ApiError('FORBIDDEN', 'กรรมการของครูคนนี้ยังไม่ครบ 3 บทบาท')
   const evaluation = db.get('salaryEvaluations', assignment.evaluationId)
   if (!TEACHER_SUBMITTED.includes(evaluation.status)) throw new ApiError('FORBIDDEN', 'ครูยังไม่ส่งแบบประเมิน')
   const round = db.get('rounds', evaluation.roundId)

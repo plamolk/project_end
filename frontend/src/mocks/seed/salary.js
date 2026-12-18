@@ -60,24 +60,36 @@ export function selfScores(pa, profile, { limitC1 = null, c2 = true, c3 = true }
   }
 }
 
-/** ผู้บังคับบัญชา ณ วันเปิดรอบ = ผู้บริหารทุกคน + หัวหน้าแผนกของครู (ถ้าไม่ใช่ตัวครูเอง) */
-export function supervisorsOf(user, departments, leadership) {
-  const list = leadership.filter((l) => l.userId).map((l) => ({ evaluatorId: l.userId, capacity: l.position }))
-  const dept = departments.find((d) => d.id === user.departmentId)
-  if (dept?.headUserId && dept.headUserId !== user.id) list.push({ evaluatorId: dept.headUserId, capacity: 'department_head' })
-  return list
+const headOf = (user, departments) => {
+  const head = departments.find((d) => d.id === user.departmentId)?.headUserId
+  return head && head !== user.id ? head : null
+}
+
+/** กรรมการตัวอย่างของรอบที่ปิดแล้ว: 6 คนเดิม (ผอ. ประธาน · รองฯ วิชาการ เลขานุการ · ที่เหลือกรรมการ) ให้คะแนนตัวอย่างเดิมไม่เปลี่ยน */
+export function closedCommitteeOf(user, departments) {
+  const ids = ['u-dir', 'u-dep1', 'u-dep2', 'u-dep3', 'u-dep4', headOf(user, departments)].filter(Boolean)
+  return ids.map((evaluatorId, i) => ({ evaluatorId, role: i === 0 ? 'chair' : i === 1 ? 'secretary' : 'member' }))
+}
+
+/** กรรมการตัวอย่างของรอบที่เปิด: ผอ. ประธาน · รองฯ วิชาการ เลขานุการ · หัวหน้าแผนก (หรือรองฯ แผนงาน) กรรมการ */
+export function openCommitteeOf(user, departments) {
+  return [
+    { evaluatorId: 'u-dir', role: 'chair' },
+    { evaluatorId: 'u-dep1', role: 'secretary' },
+    { evaluatorId: headOf(user, departments) || 'u-dep2', role: 'member' },
+  ]
 }
 
 export function makeEvaluation(user, roundId, pa, { status = 'draft', submittedAt = null, self }) {
   return { id: `se-${user.id}-${roundId}`, userId: user.id, roundId, paId: pa.id, status, submittedAt, self }
 }
 
-export function makeAssignment(evaluation, evaluatorId, capacity, { status = 'pending', scores, summaryComment = '', confirmedAt = null }) {
+export function makeAssignment(evaluation, evaluatorId, role, { status = 'pending', scores, summaryComment = '', confirmedAt = null }) {
   return {
     id: `as-${evaluation.id}-${evaluatorId}`,
     evaluationId: evaluation.id,
     evaluatorId,
-    capacity,
+    role,
     status,
     scores: scores || { c1: {}, c2: {}, c3: {} },
     summaryComment,

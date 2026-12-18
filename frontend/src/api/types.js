@@ -3,7 +3,7 @@
  *
  * @typedef {'none'|'professional'|'senior_professional'|'expert'|'senior_expert'} Standing
  * @typedef {'admin'|'hr'|'teacher'|'evaluator'} Role
- * @typedef {'director'|'deputy_academic'|'deputy_planning'|'deputy_resources'|'deputy_student_affairs'|'department_head'} Position
+ * @typedef {'director'|'department_head'} Position
  *
  * @typedef {Object} User
  * @property {string} id
@@ -24,9 +24,8 @@
  * @property {string} name
  * @property {string|null} headUserId
  *
- * @typedef {Object} Leadership
- * @property {Position} position
- * @property {string|null} userId
+ * @typedef {Object} CommitteeDefaults    ค่าเริ่มต้นกรรมการ (งานบุคลากร) · id = 'default'
+ * @property {string|null} directorId   ผู้อำนวยการ = ประธานเริ่มต้น + ผู้เห็นชอบ PA1
  *
  * @typedef {Object} Round
  * @property {string} id                 เช่น '2570-1'
@@ -133,7 +132,7 @@
  * @property {string} id
  * @property {string} evaluationId
  * @property {string} evaluatorId
- * @property {Position|'external'|'added'} capacity
+ * @property {'chair'|'secretary'|'member'} role
  * @property {'pending'|'draft'|'confirmed'} status
  * @property {{ c1: Object<string,{level:number|null,comment:string}>, c2: {level:number|null,comment:string}, c3: Object<string,{level:number|null,comment:string}> }} scores
  * @property {string} summaryComment

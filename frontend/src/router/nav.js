@@ -1,6 +1,6 @@
 import {
   IconHome, IconFileText, IconClipboardCheck, IconReportAnalytics, IconUser, IconUsers, IconCircleCheck,
-  IconCalendarStats, IconChartBar, IconListDetails, IconUserCog, IconPencilCog, IconBuilding, IconEye, IconKey,
+  IconCalendarStats, IconChartBar, IconListDetails, IconUserCog, IconPencilCog, IconBuilding, IconEye, IconKey, IconUsersGroup,
 } from '@tabler/icons-vue'
 
 const NAV = {
@@ -19,12 +19,13 @@ const NAV = {
     { label: 'รอบประเมินและติดตาม', to: '/hr/rounds', icon: IconCalendarStats },
     { label: 'สรุปคะแนนรวม', to: '/hr/summary', icon: IconChartBar },
     { label: 'คลังตัวชี้วัด', to: '/hr/indicators', icon: IconListDetails },
+    { label: 'ค่าเริ่มต้นกรรมการ', to: '/hr/committee', icon: IconUsersGroup },
     { label: 'บัญชีผู้ใช้และรหัสผ่าน', to: '/hr/accounts', icon: IconKey },
   ],
   admin: [
     { label: 'ผู้ใช้และบทบาท', to: '/admin/users', icon: IconUserCog },
     { label: 'แก้ไขคะแนนและประวัติ', to: '/admin/score-edits', icon: IconPencilCog },
-    { label: 'แผนก ผู้บริหาร และระบบ', to: '/admin/org', icon: IconBuilding },
+    { label: 'แผนกและระบบ', to: '/admin/org', icon: IconBuilding },
     {
       label: 'ดูข้อมูลงานบุคลากร (อ่านอย่างเดียว)',
       icon: IconEye,
@@ -32,6 +33,7 @@ const NAV = {
         { label: 'รอบและสถานะ', to: '/hr/rounds', icon: IconCalendarStats },
         { label: 'สรุปคะแนน', to: '/hr/summary', icon: IconChartBar },
         { label: 'ตัวชี้วัดตามวิทยฐานะ', to: '/hr/indicators', icon: IconListDetails },
+        { label: 'ค่าเริ่มต้นกรรมการ', to: '/hr/committee', icon: IconUsersGroup },
       ],
     },
   ],

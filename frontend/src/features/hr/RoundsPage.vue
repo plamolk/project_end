@@ -18,7 +18,9 @@ import SkeletonBlock from '@/components/SkeletonBlock.vue'
 import ErrorState from '@/components/ErrorState.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import OpenRoundDialog from './rounds/OpenRoundDialog.vue'
-import EvaluatorDrawer from './rounds/EvaluatorDrawer.vue'
+import CommitteeDrawer from './rounds/CommitteeDrawer.vue'
+import BulkCommitteeDialog from './rounds/BulkCommitteeDialog.vue'
+import { COMMITTEE_ROLE_LABELS } from '@/constants/labels'
 
 const auth = useAuthStore()
 const route = useRoute()
@@ -38,6 +40,8 @@ const extendForm = ref({ teacherDeadline: '', evaluatorDeadline: '' })
 const extendError = ref('')
 const drawerRow = ref(null)
 const drawerOpen = ref(false)
+const selected = ref(new Set())
+const bulkOpen = ref(false)
 
 async function load(quiet = false) {
   if (!quiet) state.value = 'loading'
@@ -59,11 +63,13 @@ const STATUS_FILTERS = [
   { v: 'all', l: 'ทุกสถานะ' },
   { v: 'pa', l: 'PA1 ยังไม่ส่ง' },
   { v: 'self', l: 'ยังไม่ส่งแบบเลื่อนขั้น' },
+  { v: 'committee', l: 'กรรมการยังไม่ครบ' },
   { v: 'evaluating', l: 'รอผู้ประเมิน' },
   { v: 'done', l: 'ยืนยันครบแล้ว' },
 ]
 const matches = (r) => ({
   all: true,
+  committee: !r.committeeComplete,
   pa: r.paStatus !== 'submitted',
   self: r.paStatus === 'submitted' && r.evaluationStatus === 'draft',
   evaluating: ['submitted', 'locked'].includes(r.evaluationStatus),
@@ -129,6 +135,11 @@ async function remind(row) {
     toast.add({ severity: 'error', summary: 'แจ้งเตือนไม่สำเร็จ', detail: e.message, life: 5000 })
   }
 }
+const toggle = (id, on) => { const next = new Set(selected.value); if (on) next.add(id); else next.delete(id); selected.value = next }
+const selectAllShown = () => { selected.value = new Set([...selected.value, ...rows.value.map((r) => r.evaluationId)]) }
+const clearSelection = () => { selected.value = new Set() }
+const selectedIds = computed(() => [...selected.value])
+function onBulkApplied() { clearSelection(); load(true) }
 function manage(row) {
   drawerRow.value = row
   drawerOpen.value = true
@@ -139,7 +150,7 @@ const columns = computed(() => [
   { key: 'teacher', label: 'ครู', primary: true },
   { key: 'pa', label: 'PA1' },
   { key: 'self', label: 'ประเมินตนเอง' },
-  { key: 'evaluators', label: 'ผู้ประเมิน' },
+  { key: 'evaluators', label: 'กรรมการ' },
   ...(readonly.value ? [] : [{ key: 'actions', label: 'ดำเนินการ' }]),
 ])
 </script>
@@ -194,10 +205,16 @@ const columns = computed(() => [
           </label>
           <p class="self-end text-sm text-2 pb-3">แสดง {{ rows.length }} จาก {{ data.rows.length }} คน</p>
         </div>
+        <div v-if="!readonly" class="flex flex-wrap items-center gap-2 mb-3">
+          <button type="button" data-test="select-all" class="sbtn" :disabled="!rows.length" @click="selectAllShown">เลือกทั้งหมดที่แสดง</button>
+          <button v-if="selected.size" type="button" class="sbtn" @click="clearSelection">ล้างที่เลือก</button>
+          <Button data-test="bulk-committee" :label="`ตั้งกรรมการให้ที่เลือก (${selected.size})`" :disabled="!selected.size" @click="bulkOpen = true"><template #icon><IconUsers :size="18" aria-hidden="true" /></template></Button>
+        </div>
 
         <div data-test="tracking">
           <ResponsiveTable :columns="columns" :rows="rows" caption="ตารางติดตามสถานะรายคน" empty-text="ไม่มีครูตามตัวกรองนี้">
             <template #cell-teacher="{ row }">
+              <label v-if="!readonly" class="pick"><input type="checkbox" data-test="select-row" :checked="selected.has(row.evaluationId)" :aria-label="`เลือก ${row.teacher.name}`" @change="toggle(row.evaluationId, $event.target.checked)" /></label>
               <RouterLink data-test="case-link" :to="`/hr/cases/${row.evaluationId}`" class="case-link">{{ row.teacher.name }}</RouterLink>
               <span class="block text-xs text-2">{{ [row.departmentName && `แผนก${row.departmentName}`, row.standingLabel].filter(Boolean).join(' · ') }}</span>
             </template>
@@ -209,12 +226,13 @@ const columns = computed(() => [
             </template>
             <template #cell-evaluators="{ row }">
               <span class="block num">ยืนยัน {{ confirmedOf(row) }} / {{ row.evaluators.length }}</span>
-              <span class="block text-xs text-2">{{ row.evaluators.map((e) => e.name).join(', ') }}</span>
+              <span v-if="!row.committeeComplete" data-test="committee-incomplete" class="badge-bad">กรรมการยังไม่ครบ</span>
+              <span class="block text-xs text-2">{{ row.evaluators.map((e) => `${COMMITTEE_ROLE_LABELS[e.role]}: ${e.name}`).join(' · ') }}</span>
             </template>
             <template #cell-actions="{ row }">
               <span class="flex flex-wrap gap-2">
                 <button type="button" class="sbtn" :aria-label="`แจ้งเตือน ${row.teacher.name}`" @click="remind(row)"><IconBell :size="16" aria-hidden="true" />แจ้งเตือน</button>
-                <button type="button" data-test="manage-evaluators" class="sbtn" @click="manage(row)"><IconUsers :size="16" aria-hidden="true" />จัดการผู้ประเมิน</button>
+                <button type="button" data-test="manage-evaluators" class="sbtn" @click="manage(row)"><IconUsers :size="16" aria-hidden="true" />จัดการกรรมการ</button>
               </span>
             </template>
           </ResponsiveTable>
@@ -223,7 +241,8 @@ const columns = computed(() => [
     </template>
 
     <OpenRoundDialog v-if="!readonly" v-model:visible="openDialog" :has-open-round="Boolean(data?.openRound)" :suggest="suggest" :error="openError" :pending="openPending" @submit="submitOpen" />
-    <EvaluatorDrawer v-if="!readonly" v-model:visible="drawerOpen" :row="drawerRow" @changed="load(true)" />
+    <BulkCommitteeDialog v-if="!readonly" v-model:visible="bulkOpen" :evaluation-ids="selectedIds" @applied="onBulkApplied" />
+    <CommitteeDrawer v-if="!readonly" v-model:visible="drawerOpen" :row="drawerRow" @changed="load(true)" />
     <Dialog v-model:visible="extendOpen" modal header="ขยายเวลาทั้งรอบ" :style="{ width: 'min(440px, 95vw)' }">
       <form class="flex flex-col gap-3" @submit.prevent="submitExtend">
         <label class="filter"><span>วันปิดรับของครู</span><input v-model="extendForm.teacherDeadline" type="date" class="text-input" required /></label>
@@ -243,4 +262,7 @@ const columns = computed(() => [
 .sbtn:hover { border-color: var(--ink); }
 .case-link { display: inline-block; font-weight: 500; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-strong); padding: 10px 0; margin: -10px 0; }
 .case-link:hover { text-decoration-color: var(--brand-600); }
+.pick { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: -10px 2px -10px -12px; vertical-align: middle; cursor: pointer; }
+.pick input { width: 20px; height: 20px; accent-color: var(--brand-600); }
+.badge-bad { display: inline-block; margin: 2px 0; font-size: var(--fs-12); padding: 1px 8px; border-radius: 999px; background: var(--brand-50); color: var(--brand-700); }
 </style>

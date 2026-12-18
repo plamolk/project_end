@@ -1,5 +1,5 @@
 <script setup>
-import { CAPACITY_LABELS } from '@/constants/labels'
+import { roleText } from '@/domain/committee'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { levelLabel } from '@/domain/groups'
 
@@ -30,7 +30,7 @@ defineProps({
         <tr v-for="r in rows" :key="r.assignmentId" style="border-top: 1px solid var(--line)">
           <th scope="row" class="px-4 py-3 text-left font-normal">
             <span class="block">ผู้ประเมินคนที่ {{ r.index }} · {{ r.name }}</span>
-            <span class="block text-xs text-2">{{ CAPACITY_LABELS[r.capacity] }} · <StatusBadge kind="assignment" :value="r.status" /></span>
+            <span class="block text-xs text-2">{{ roleText(r) }} · <StatusBadge kind="assignment" :value="r.status" /></span>
           </th>
           <td class="px-4 py-3 num whitespace-nowrap">{{ levelLabel(type, r.value?.level) || '—' }}</td>
           <td class="px-4 py-3">{{ r.value?.comment || '' }}</td>

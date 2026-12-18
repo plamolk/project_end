@@ -18,13 +18,11 @@ test('changing a department head updates the table and logs the event first', as
   expect(first).toContain('หัวหน้าแผนก')
 })
 
-test('one person cannot hold two executive positions', async () => {
-  const { wrapper, db } = await open()
+test('org page has no executive section', async () => {
+  const { wrapper } = await open()
   await flushPromises()
-  await wrapper.find('select[data-test=leader-deputy_academic]').setValue('u-dir')
-  await flushPromises()
-  expect(wrapper.text()).toContain('บุคคลนี้ดำรงตำแหน่งอื่นอยู่แล้ว')
-  expect(db.get('leadership', 'deputy_academic').userId).toBe('u-dep1')
+  expect(wrapper.find('[data-test^=leader-]').exists()).toBe(false)
+  expect(wrapper.findAll('h2').map((h) => h.text()).some((t) => t.includes('ผู้บริหาร'))).toBe(false)
 })
 
 test('backup now updates the last backup time', async () => {

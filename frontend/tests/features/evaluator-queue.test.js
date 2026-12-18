@@ -7,11 +7,11 @@ beforeEach(() => mockMatchMedia({ '(min-width: 1024px)': true }))
 const rows = (wrapper) => wrapper.findAll('[data-test=queue] tbody tr')
 const rowOf = (wrapper, name) => rows(wrapper).find((r) => r.text().includes(name))
 
-test('teacher-e as evaluator never sees their own name and is listed as department head', async () => {
+test('teacher-e as evaluator never sees their own name and is listed as a committee member', async () => {
   const { wrapper } = await mountPage({ route: '/evaluate', accountKey: 'teacher-e', role: 'evaluator' })
   await flushPromises()
   expect(wrapper.find('[data-test=queue]').text()).not.toContain('ครูสมมติ จ.')
-  expect(rowOf(wrapper, 'ครูสมมติ ช.').text()).toContain('หัวหน้าแผนก')
+  expect(rowOf(wrapper, 'ครูสมมติ ช.').text()).toContain('กรรมการ')
   expect(rows(wrapper)).toHaveLength(4)
 })
 
@@ -19,7 +19,7 @@ test('external evaluator sees only the 2 assigned teachers', async () => {
   const { wrapper } = await mountPage({ route: '/evaluate', accountKey: 'external' })
   await flushPromises()
   expect(rows(wrapper)).toHaveLength(2)
-  expect(rows(wrapper)[0].text()).toContain('ผู้ประเมินภายนอก')
+  expect(rows(wrapper)[0].text()).toContain('กรรมการ · บุคคลภายนอก')
 })
 
 test('count card filters by status through the URL', async () => {
@@ -37,11 +37,19 @@ test('director: actions follow teacher and assignment status', async () => {
   const { wrapper } = await mountPage({ route: '/evaluate', accountKey: 'director' })
   await flushPromises()
   expect(rows(wrapper)).toHaveLength(14)
-  expect(rowOf(wrapper, 'ครูสมมติ ง.').text()).toContain('ผู้อำนวยการ')
+  expect(rowOf(wrapper, 'ครูสมมติ ง.').text()).toContain('ประธาน')
   expect(rowOf(wrapper, 'ครูสมมติ ง.').find('[data-test=case-action]').text()).toBe('ให้คะแนน')
   expect(rowOf(wrapper, 'ครูสมมติ ค.').find('[data-test=case-action]').text()).toBe('ดูผล')
   const waiting = rowOf(wrapper, 'ครูสมมติ ก.').find('[data-test=case-action]')
   expect(waiting.text()).toBe('รอครูส่ง')
   expect(waiting.attributes('aria-disabled')).toBe('true')
   expect(wrapper.text()).toContain('ปิดการประเมิน')
+})
+
+test('director queue marks u-t09 as waiting for a full committee', async () => {
+  const { wrapper } = await mountPage({ route: '/evaluate', accountKey: 'director' })
+  await flushPromises()
+  const row = rowOf(wrapper, 'ครูสมมติ ฌ.')
+  expect(row.find('[data-test=case-action]').text()).toBe('รอครบกรรมการ')
+  expect(row.find('a[href*="/evaluate/"]').exists()).toBe(false)
 })

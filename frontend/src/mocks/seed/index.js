@@ -1,11 +1,11 @@
 // ข้อมูลสมมติทั้งระบบ (เอกสารออกแบบ 8.4) · สร้างแบบคงที่ทุกครั้ง
-import { DEPARTMENTS, LEADERSHIP } from './org'
+import { DEPARTMENTS, COMMITTEE_DEFAULTS } from './org'
 import { USERS, DEMO_ACCOUNTS, DEMO_ACCOUNT_LIST } from './users'
 import { ROUNDS } from './rounds'
 import { buildIndicatorSet } from './indicators'
 import { buildDefaultGroups } from '@/domain/groups'
 import { buildPa } from './pa'
-import { BANDS, evaluatorScores, selfScores, supervisorsOf, makeEvaluation, makeAssignment } from './salary'
+import { BANDS, evaluatorScores, selfScores, closedCommitteeOf, openCommitteeOf, makeEvaluation, makeAssignment } from './salary'
 import { resetIds } from './util'
 import { STANDING_ORDER } from '@/constants/labels'
 import { buildCredentials } from './credentials'
@@ -14,7 +14,7 @@ export { DEMO_ACCOUNTS }
 
 const clone = (v) => JSON.parse(JSON.stringify(v))
 
-// teacher-a รอบปิด: ชุดคะแนนรายผู้ประเมิน (ผู้อำนวยการ, รองฯ วิชาการ, แผนงาน, ทรัพยากร, กิจการนักศึกษา, หัวหน้าแผนก)
+// teacher-a รอบปิด: ชุดคะแนนรายกรรมการ ตามลำดับ closedCommitteeOf (ประธาน, เลขานุการ, กรรมการ 4 คน)
 const TEACHER_A_2569_2 = [
   { s15: 55, s3: 11, c2: 4, s10: 30 },
   { s15: 50, s3: 11, c2: 4, s10: 32 },
@@ -47,7 +47,7 @@ export function buildSeed() {
   resetIds()
   const users = clone(USERS)
   const departments = clone(DEPARTMENTS)
-  const leadership = clone(LEADERSHIP)
+  const committeeDefaults = clone(COMMITTEE_DEFAULTS)
   const rounds = clone(ROUNDS)
   const indicatorGroups = STANDING_ORDER.flatMap((st) => buildDefaultGroups(st))
   const indicators = STANDING_ORDER.flatMap((st) => buildIndicatorSet(st))
@@ -69,12 +69,12 @@ export function buildSeed() {
       const selfProfile = uid === 'u-t01' ? (r2 ? TEACHER_A_SELF_2569_2 : TEACHER_A_SELF_2569_1) : { ...BANDS[CLOSED_BANDS[uid]], s15: Math.min(60, BANDS[CLOSED_BANDS[uid]].s15 + 3) }
       const evaluation = makeEvaluation(user, roundId, pa, { status: 'completed', submittedAt: r2 ? '2026-09-15T03:00:00Z' : '2026-03-20T03:00:00Z', self: selfScores(pa, selfProfile) })
       salaryEvaluations.push(evaluation)
-      supervisorsOf(user, departments, leadership).forEach((sup, idx) => {
+      closedCommitteeOf(user, departments).forEach((sup, idx) => {
         let profile = uid === 'u-t01' ? (r2 ? TEACHER_A_2569_2 : TEACHER_A_2569_1)[idx] : BANDS[CLOSED_BANDS[uid]]
-        if (uid === 'u-t01' && r2 && sup.capacity === 'deputy_academic') {
+        if (uid === 'u-t01' && r2 && sup.evaluatorId === 'u-dep1') {
           profile = { ...profile, c3: [3, 3, 3, 3, 3, 3, 3, 3, 4, 4] } // องค์ 3 ข้อ 1 = 3 ไว้สาธิตการแก้คะแนน
         }
-        assignments.push(makeAssignment(evaluation, sup.evaluatorId, sup.capacity, {
+        assignments.push(makeAssignment(evaluation, sup.evaluatorId, sup.role, {
           status: 'confirmed',
           scores: evaluatorScores(pa, profile, { comment: uid === 'u-t01' ? CLOSED_COMMENTS[idx] : '' }),
           summaryComment: uid === 'u-t01' ? CLOSED_COMMENTS[idx] : '',
@@ -128,21 +128,23 @@ export function buildSeed() {
     const evaluation = makeEvaluation(user, '2570-1', pa, { status, submittedAt, self })
     salaryEvaluations.push(evaluation)
 
-    supervisorsOf(user, departments, leadership).forEach((sup, idx) => {
+    // u-t09, u-t12: งานบุคลากรยังตั้งกรรมการไม่ครบ (ตัวอย่าง "กรรมการยังไม่ครบ")
+    const committee = ['u-t09', 'u-t12'].includes(user.id) ? [{ evaluatorId: 'u-dir', role: 'chair' }] : openCommitteeOf(user, departments)
+    committee.forEach((sup, idx) => {
       let aStatus = 'pending'
       let scores
       if (state === 'completed') aStatus = 'confirmed'
       if (state === 'locked' && user.id === 'u-t03') aStatus = idx < 2 ? 'confirmed' : idx === 2 ? 'draft' : 'pending'
-      if (state === 'locked' && user.id === 'u-t07') aStatus = sup.capacity === 'department_head' ? 'draft' : 'pending'
+      if (state === 'locked' && user.id === 'u-t07') aStatus = idx === 2 ? 'draft' : 'pending'
       if (aStatus === 'confirmed') scores = evaluatorScores(pa, profile)
       if (aStatus === 'draft') scores = evaluatorScores(pa, profile, { limitC1: 9 })
-      assignments.push(makeAssignment(evaluation, sup.evaluatorId, sup.capacity, {
+      assignments.push(makeAssignment(evaluation, sup.evaluatorId, sup.role, {
         status: aStatus, scores, confirmedAt: aStatus === 'confirmed' ? '2026-12-05T03:00:00Z' : null,
         summaryComment: aStatus === 'confirmed' ? 'ปฏิบัติงานได้ตามระดับที่คาดหวัง' : '',
       }))
     })
     if (user.id === 'u-t02' || user.id === 'u-t04') {
-      assignments.push(makeAssignment(evaluation, 'u-ext', 'external', { status: 'pending' }))
+      assignments.push(makeAssignment(evaluation, 'u-ext', 'member', { status: 'pending' }))
     }
   }
 
@@ -151,15 +153,16 @@ export function buildSeed() {
     ind.usedCount = paAgreements.filter((p) => p.standing === ind.standing && p.fiscalYear === 2570).length
   }
 
-  const findAssignment = (userId, roundId, capacity) => {
+  const findAssignment = (userId, roundId, evaluatorId) => {
     const evaluation = salaryEvaluations.find((e) => e.userId === userId && e.roundId === roundId)
-    return assignments.find((a) => a.evaluationId === evaluation.id && a.capacity === capacity)
+    return assignments.find((a) => a.evaluationId === evaluation.id && a.evaluatorId === evaluatorId)
   }
+  const headOfUser = (userId) => departments.find((d) => d.id === byId[userId].departmentId)?.headUserId
   const ref = (userId, component, part, code) => `c${component}:${byId[userId].standing}:${part}:${code}`
   const scoreEditLogs = [
-    { id: 'log-3', at: '2026-10-08T02:14:00Z', adminId: 'u-admin', evaluationId: 'se-u-t02-2569-2', assignmentId: findAssignment('u-t02', '2569-2', 'department_head').id, itemRef: ref('u-t02', 2, 'assigned', '1'), oldValue: 3, newValue: 4, reason: 'ผู้ประเมินเลือกระดับผิด แจ้งแก้เป็นลายลักษณ์อักษร' },
-    { id: 'log-2', at: '2026-10-06T08:40:00Z', adminId: 'u-admin', evaluationId: 'se-u-t11-2569-2', assignmentId: findAssignment('u-t11', '2569-2', 'director').id, itemRef: ref('u-t11', 1, 'standard', '2.3'), oldValue: 2, newValue: 3, reason: 'ตรวจหลักฐานเพิ่มเติมตามที่ผู้อำนวยการสั่ง' },
-    { id: 'log-1', at: '2026-04-03T03:02:00Z', adminId: 'u-admin', evaluationId: 'se-u-t03-2569-1', assignmentId: findAssignment('u-t03', '2569-1', 'deputy_planning').id, itemRef: ref('u-t03', 3, 'conduct', '1'), oldValue: 3, newValue: 4, reason: 'แก้ตามมติที่ประชุมคณะกรรมการ' },
+    { id: 'log-3', at: '2026-10-08T02:14:00Z', adminId: 'u-admin', evaluationId: 'se-u-t02-2569-2', assignmentId: findAssignment('u-t02', '2569-2', headOfUser('u-t02')).id, itemRef: ref('u-t02', 2, 'assigned', '1'), oldValue: 3, newValue: 4, reason: 'ผู้ประเมินเลือกระดับผิด แจ้งแก้เป็นลายลักษณ์อักษร' },
+    { id: 'log-2', at: '2026-10-06T08:40:00Z', adminId: 'u-admin', evaluationId: 'se-u-t11-2569-2', assignmentId: findAssignment('u-t11', '2569-2', 'u-dir').id, itemRef: ref('u-t11', 1, 'standard', '2.3'), oldValue: 2, newValue: 3, reason: 'ตรวจหลักฐานเพิ่มเติมตามที่ผู้อำนวยการสั่ง' },
+    { id: 'log-1', at: '2026-04-03T03:02:00Z', adminId: 'u-admin', evaluationId: 'se-u-t03-2569-1', assignmentId: findAssignment('u-t03', '2569-1', 'u-dep2').id, itemRef: ref('u-t03', 3, 'conduct', '1'), oldValue: 3, newValue: 4, reason: 'แก้ตามมติที่ประชุมคณะกรรมการ' },
   ]
 
   const notifications = [
@@ -187,7 +190,7 @@ export function buildSeed() {
   return {
     users,
     departments,
-    leadership,
+    committeeDefaults,
     rounds,
     indicatorGroups,
     indicators,

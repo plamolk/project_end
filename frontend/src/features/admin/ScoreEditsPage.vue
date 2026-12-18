@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useToast } from 'primevue/usetoast'
 import { IconPencil } from '@tabler/icons-vue'
 import api from '@/api'
-import { CAPACITY_LABELS } from '@/constants/labels'
+import { roleText } from '@/domain/committee'
 import { formatScore, formatThaiDateTime } from '@/utils/format'
 import PageHeader from '@/components/PageHeader.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
@@ -96,7 +96,7 @@ const logRows = computed(() => logs.value)
             <thead><tr style="background: var(--surface-2)"><th scope="col" class="px-4 py-3 text-left">ผู้ประเมิน</th><th scope="col" class="px-4 py-3 text-right">องค์ 1</th><th scope="col" class="px-4 py-3 text-right">องค์ 2</th><th scope="col" class="px-4 py-3 text-right">องค์ 3</th><th scope="col" class="px-4 py-3 text-right">รวม</th><th scope="col" class="px-4 py-3"><span class="sr-only">แก้</span></th></tr></thead>
             <tbody>
               <tr v-for="r in board.rows" :key="r.assignmentId" style="border-top: 1px solid var(--line)" :style="editing?.assignmentId === r.assignmentId ? { background: 'var(--brand-50)' } : {}">
-                <td class="px-4 py-3">{{ r.evaluatorName }} <span class="block text-xs text-2">{{ CAPACITY_LABELS[r.capacity] }} · <StatusBadge kind="assignment" :value="r.status" /></span></td>
+                <td class="px-4 py-3">{{ r.evaluatorName }} <span class="block text-xs text-2">{{ roleText(r) }} · <StatusBadge kind="assignment" :value="r.status" /></span></td>
                 <td class="px-4 py-3 text-right num">{{ formatScore(r.scores.c1) }}</td>
                 <td class="px-4 py-3 text-right num">{{ formatScore(r.scores.c2) }}</td>
                 <td class="px-4 py-3 text-right num">{{ formatScore(r.scores.c3) }}</td>

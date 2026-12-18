@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { IconCalendarEvent, IconChevronRight } from '@tabler/icons-vue'
 import api from '@/api'
 import { useAuthStore } from '@/stores/auth'
-import { CAPACITY_LABELS } from '@/constants/labels'
+import { roleText } from '@/domain/committee'
 import { formatThaiDate, daysLeft } from '@/utils/format'
 import PageHeader from '@/components/PageHeader.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
@@ -44,7 +44,7 @@ const left = computed(() => (data.value ? daysLeft(data.value.deadline) : null))
 const ACTION = { pending: 'ให้คะแนน', draft: 'ทำต่อ', confirmed: 'ดูผล' }
 const columns = [
   { key: 'teacher', label: 'ครู', primary: true },
-  { key: 'capacity', label: 'ฐานะของคุณ' },
+  { key: 'role', label: 'บทบาทของคุณ' },
   { key: 'teacherSubmitted', label: 'ครูส่งแล้ว' },
   { key: 'status', label: 'สถานะของคุณ' },
   { key: 'action', label: 'ดำเนินการ' },
@@ -77,7 +77,7 @@ const columns = [
             <span class="block font-medium">{{ row.teacher.name }}</span>
             <span class="block text-xs text-2">{{ [row.departmentName && `แผนก${row.departmentName}`, row.standingLabel].filter(Boolean).join(' · ') }}</span>
           </template>
-          <template #cell-capacity="{ row }">{{ CAPACITY_LABELS[row.capacity] }}</template>
+          <template #cell-role="{ row }">{{ roleText(row) }}</template>
           <template #cell-teacherSubmitted="{ row }">
             <span :style="{ color: row.teacherSubmitted ? 'var(--success-700)' : 'var(--text-2)' }">{{ row.teacherSubmitted ? 'ส่งแล้ว' : 'ยังไม่ส่ง' }}</span>
           </template>
@@ -88,7 +88,8 @@ const columns = [
             </span>
           </template>
           <template #cell-action="{ row }">
-            <RouterLink v-if="row.teacherSubmitted" data-test="case-action" :to="`/evaluate/${row.assignmentId}`" class="action" :class="{ primary: row.status !== 'confirmed' }">{{ ACTION[row.status] }}</RouterLink>
+            <span v-if="!row.committeeComplete" data-test="case-action" class="action disabled" aria-disabled="true">รอครบกรรมการ</span>
+            <RouterLink v-else-if="row.teacherSubmitted" data-test="case-action" :to="`/evaluate/${row.assignmentId}`" class="action" :class="{ primary: row.status !== 'confirmed' }">{{ ACTION[row.status] }}</RouterLink>
             <span v-else data-test="case-action" class="action disabled" aria-disabled="true">รอครูส่ง</span>
           </template>
           <template #mobile-card="{ row }">
@@ -96,13 +97,14 @@ const columns = [
               <div class="min-w-0">
                 <p class="font-semibold">{{ row.teacher.name }}</p>
                 <p class="text-xs text-2">{{ [row.departmentName && `แผนก${row.departmentName}`, row.standingLabel].filter(Boolean).join(' · ') }}</p>
-                <p class="text-xs text-2 mt-1">ฐานะของคุณ: {{ CAPACITY_LABELS[row.capacity] }}</p>
+                <p class="text-xs text-2 mt-1">บทบาทของคุณ: {{ roleText(row) }}</p>
               </div>
               <StatusBadge kind="assignment" :value="row.status" />
             </div>
             <div class="flex items-center justify-between gap-3 mt-3">
               <span class="text-sm" :style="{ color: row.teacherSubmitted ? 'var(--success-700)' : 'var(--text-2)' }">{{ row.teacherSubmitted ? `ครูส่งแล้ว · ${row.progress.done} / ${row.progress.total} ข้อ` : 'ครูยังไม่ส่ง' }}</span>
-              <RouterLink v-if="row.teacherSubmitted" data-test="case-action" :to="`/evaluate/${row.assignmentId}`" class="action" :class="{ primary: row.status !== 'confirmed' }">{{ ACTION[row.status] }}<IconChevronRight :size="16" aria-hidden="true" /></RouterLink>
+              <span v-if="!row.committeeComplete" data-test="case-action" class="action disabled" aria-disabled="true">รอครบกรรมการ</span>
+              <RouterLink v-else-if="row.teacherSubmitted" data-test="case-action" :to="`/evaluate/${row.assignmentId}`" class="action" :class="{ primary: row.status !== 'confirmed' }">{{ ACTION[row.status] }}<IconChevronRight :size="16" aria-hidden="true" /></RouterLink>
               <span v-else data-test="case-action" class="action disabled" aria-disabled="true">รอครูส่ง</span>
             </div>
           </template>

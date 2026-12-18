@@ -1,5 +1,6 @@
 // api โหมดข้อมูลสมมติ · เข้าสู่ระบบ
 import { withLatency } from './latency'
+import { isCommitteeComplete } from '@/domain/committee'
 import { getMockDb } from './store'
 import { POLICY } from '@/config/policy'
 import { ApiError } from '../errors'
@@ -164,7 +165,8 @@ export const pendingCounts = withLatency((userId) => {
   }
   if (user.roles.includes('evaluator')) {
     const visible = new Set(db.all('salaryEvaluations').filter((e) => e.roundId === open?.id && ['submitted', 'locked'].includes(e.status)).map((e) => e.id))
-    out.evaluator = db.all('assignments').filter((a) => a.evaluatorId === userId && visible.has(a.evaluationId) && a.status !== 'confirmed').length
+    const complete = (evaluationId) => isCommitteeComplete(db.find('assignments', (x) => x.evaluationId === evaluationId))
+    out.evaluator = db.all('assignments').filter((a) => a.evaluatorId === userId && visible.has(a.evaluationId) && a.status !== 'confirmed' && complete(a.evaluationId)).length
   }
   return out
 })

@@ -58,7 +58,7 @@ function toggleStanding(key, on) {
           <label v-for="k in STANDING_ORDER" :key="k" class="check"><input type="checkbox" :checked="form.standings?.includes(k)" @change="toggleStanding(k, $event.target.checked)" />{{ STANDING_LABELS[k] }}</label>
         </div>
       </fieldset>
-      <p class="flex items-start gap-2 text-sm text-2"><IconInfoCircle :size="18" class="shrink-0 mt-0.5" aria-hidden="true" />ระบบจะจับรายชื่อผู้บังคับบัญชา (ผู้บริหาร 5 คน และหัวหน้าแผนกของครู) ณ วันเปิดรอบ แก้ภายหลังได้ที่ "จัดการผู้ประเมิน"</p>
+      <p class="flex items-start gap-2 text-sm text-2"><IconInfoCircle :size="18" class="shrink-0 mt-0.5" aria-hidden="true" />ระบบจะใส่ผู้อำนวยการเป็นประธานกรรมการให้ครูทุกคน (รอบ 2 ใช้กรรมการชุดเดิมจากรอบ 1) แล้วตั้งเลขานุการและกรรมการได้ที่ "จัดการกรรมการ"</p>
       <p v-if="error" class="text-sm" style="color: var(--brand-700)" role="alert">{{ error }}</p>
       <div class="flex justify-end gap-2">
         <Button type="button" label="ยกเลิก" severity="secondary" text @click="emit('update:visible', false)" />

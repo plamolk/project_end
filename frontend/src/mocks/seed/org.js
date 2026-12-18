@@ -1,4 +1,4 @@
-// แผนกสมมติสายพาณิชยกรรม + ผู้บริหาร (ชื่อสมมติทั้งหมด)
+// แผนกสมมติสายพาณิชยกรรม + ค่าเริ่มต้นกรรมการ (ชื่อสมมติทั้งหมด)
 export const DEPARTMENTS = [
   { id: 'd-acc', name: 'การบัญชี', headUserId: 'u-t04' },
   { id: 'd-mkt', name: 'การตลาด', headUserId: 'u-t20' },
@@ -13,10 +13,5 @@ export const DEPARTMENTS = [
   { id: 'd-gen', name: 'สามัญสัมพันธ์', headUserId: 'u-t17' },
 ]
 
-export const LEADERSHIP = [
-  { id: 'director', position: 'director', userId: 'u-dir' },
-  { id: 'deputy_academic', position: 'deputy_academic', userId: 'u-dep1' },
-  { id: 'deputy_planning', position: 'deputy_planning', userId: 'u-dep2' },
-  { id: 'deputy_resources', position: 'deputy_resources', userId: 'u-dep3' },
-  { id: 'deputy_student_affairs', position: 'deputy_student_affairs', userId: 'u-dep4' },
-]
+// ค่าเริ่มต้นกรรมการของงานบุคลากร (README 6.6): ผู้อำนวยการ = ประธานเริ่มต้น + ผู้เห็นชอบ PA1
+export const COMMITTEE_DEFAULTS = [{ id: 'default', directorId: 'u-dir' }]

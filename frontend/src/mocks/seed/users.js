@@ -68,7 +68,7 @@ export const DEMO_ACCOUNT_LIST = [
   { id: 'teacher-c', userId: 'u-t03', label: 'ครูสมมติ ค.', description: 'ครู · ส่งแล้วและถูกล็อก มีผลรอบก่อนครบ', email: 'teacher03@example.ac.th' },
   { id: 'teacher-e', userId: 'u-t05', label: 'ครูสมมติ จ.', description: 'ครู + ผู้ประเมิน · หัวหน้าแผนก', email: 'teacher05@example.ac.th' },
   { id: 'first-login', userId: 'u-t12', label: 'ครูสมมติ ฏ.', description: 'ครู · เข้าครั้งแรก ต้องตั้งรหัสผ่านใหม่และ Google Authenticator', email: 'teacher12@example.ac.th' },
-  { id: 'director', userId: 'u-dir', label: 'ผู้อำนวยการสมมติ', description: 'ผู้ประเมิน · ผู้บริหาร', email: 'director@example.ac.th' },
+  { id: 'director', userId: 'u-dir', label: 'ผู้อำนวยการสมมติ', description: 'กรรมการ · ประธาน', email: 'director@example.ac.th' },
   { id: 'external', userId: 'u-ext', label: 'ผู้ทรงคุณวุฒิสมมติ', description: 'ผู้ประเมินภายนอก · เห็นครู 2 คน', email: 'expert.external@example.ac.th' },
   { id: 'hr', userId: 'u-hr', label: 'เจ้าหน้าที่งานบุคลากรสมมติ', description: 'งานบุคลากร', email: 'hr01@example.ac.th' },
   { id: 'admin', userId: 'u-admin', label: 'แอดมินสมมติ', description: 'แอดมิน · มีรหัสสำรอง 2FA', email: 'admin@example.ac.th' },

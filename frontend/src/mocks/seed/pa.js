@@ -94,6 +94,8 @@ export function buildPa(o) {
     indicators,
     teachingType: 'vocational',
     status: o.status ?? 'draft',
+    // ผู้เห็นชอบ PA1 = ผู้อำนวยการ ณ วันส่ง (README 6.6 · ค่าเริ่มต้นกรรมการ)
+    ...(o.status === 'submitted' ? { approverName: 'ผู้อำนวยการสมมติ' } : {}),
     submittedAt: o.submittedAt ?? null,
     workload,
     workloadEvidence: { [sem1]: workloadCodes.length ? [ev('ตารางสอน.pdf', o.date, { mime: 'application/pdf' })] : [] },

@@ -24,6 +24,8 @@ test('page shows 5 grade cards and expanding teacher-a lists 6 evaluators with t
   const detail = wrapper.find('[data-test=evaluator-breakdown]')
   expect(detail.find('table').element.tBodies[0].rows).toHaveLength(6)
   expect(detail.text()).toContain('เฉลี่ย 85.71')
+  expect(detail.find('table').element.tBodies[0].rows[0].textContent).toContain('ประธาน')
+  expect(detail.text()).not.toContain('รองผู้อำนวยการ')
 })
 
 test('department filter narrows the rows', async () => {

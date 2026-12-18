@@ -12,7 +12,6 @@ export const saveScoreEdit = (body) => httpClient.post('/admin/score-edits', bod
 export const listScoreEdits = (params) => httpClient.get('/admin/score-edits', { params })
 export const getOrg = () => httpClient.get('/admin/org')
 export const saveDepartment = (dept) => (dept.id ? httpClient.put(`/admin/departments/${dept.id}`, dept) : httpClient.post('/admin/departments', dept))
-export const saveLeadership = (position, userId) => httpClient.put(`/admin/leadership/${position}`, { userId })
 export const runBackup = () => httpClient.post('/admin/backups')
 export const restoreBackup = ({ source = 'latest', file = null } = {}) => {
   if (source !== 'file') return httpClient.post('/admin/backups/restore', { source })

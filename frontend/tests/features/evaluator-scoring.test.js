@@ -111,3 +111,19 @@ test('[Review Focus 5] switching straight to another case saves the pending chan
   expect(db.get('assignments', CASE).scores.c1[id]?.level).toBe(2)
   expect(db.get('assignments', OTHER).status).toBe('pending')
 })
+
+test('[Review Focus 3] removing the only secretary blocks the case at once', async () => {
+  await mountPage({ route: '/login' })
+  await api.hr.removeEvaluator('as-se-u-t04-2570-1-u-dep1')
+  const blocked = { code: 'FORBIDDEN', message: 'กรรมการของครูคนนี้ยังไม่ครบ 3 บทบาท' }
+  await expect(api.evaluator.getCase('u-dir', CASE)).rejects.toMatchObject(blocked)
+  await expect(api.evaluator.saveScores(CASE, { scores: { c1: {}, c2: {}, c3: {} } })).rejects.toMatchObject(blocked)
+  await expect(api.evaluator.confirm(CASE, { signatureUrl: 'data:image/png;base64,x' })).rejects.toMatchObject(blocked)
+})
+
+test('pending counts skip incomplete committees', async () => {
+  await mountPage({ route: '/login' })
+  const before = (await api.auth.pendingCounts('u-dir')).evaluator
+  await api.hr.removeEvaluator('as-se-u-t04-2570-1-u-dep1')
+  expect((await api.auth.pendingCounts('u-dir')).evaluator).toBe(before - 1)
+})
